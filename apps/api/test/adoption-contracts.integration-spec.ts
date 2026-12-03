@@ -678,4 +678,96 @@ describe('Adoption contracts (M04: contract + signature, nuevo requerimiento)', 
       .set('Authorization', `Bearer ${otherToken}`)
       .expect(404);
   });
+
+  it('run-final M6: when a new representative signs a draft made under the previous one, the copy goes to the new one', async () => {
+    // B entra como Owner por invitación.
+    const bEmail = `t028b-repb-${randomUUID()}@test.local`;
+    await request(server)
+      .post('/org/invitations')
+      .set('Authorization', `Bearer ${refugeToken}`)
+      .send({ email: bEmail, role: 'owner' })
+      .expect(201);
+    const invite = [...sentEmails].reverse().find((m) => m.to === bEmail);
+    const match = invite?.body.match(/\/invitacion#token=([A-Za-z0-9_%-]+)/);
+    expect(match).toBeTruthy();
+    const accepted = await request(server)
+      .post('/auth/invitations/accept')
+      .send({
+        token: decodeURIComponent((match as RegExpMatchArray)[1]),
+        displayName: 'Representante B',
+        password,
+        ...LEGAL_ORG,
+      })
+      .expect(201);
+    const bToken = accepted.body.tokens.accessToken as string;
+
+    // Un contrato nuevo, generado mientras el representante registrado es A.
+    const animal = await request(server)
+      .post('/animals')
+      .set('Authorization', `Bearer ${refugeToken}`)
+      .send({ name: 'Toby', species: 'dog', sex: 'male', size: 'small', approximateAgeMonths: 12 })
+      .expect(201);
+    const req = await request(server)
+      .post('/adoptions')
+      .set('Authorization', `Bearer ${personToken}`)
+      .send({
+        animalId: animal.body.id,
+        organizationId: refugeOrgId,
+        animalSnapshot: { animalId: animal.body.id, name: 'Toby', species: 'dog' },
+        applicant: { fullName: 'Persona Adoptante', email: 'adoptante@test.local' },
+        message: longMessage,
+      })
+      .expect(201);
+    for (const targetStatus of ['in_review', 'approved']) {
+      await request(server)
+        .post(`/adoptions/${req.body.id}/transitions`)
+        .set('Authorization', `Bearer ${refugeToken}`)
+        .send({ targetStatus })
+        .expect(201);
+    }
+    const generated = await request(server)
+      .post('/adoptions/contracts')
+      .set('Authorization', `Bearer ${refugeToken}`)
+      .send({ requestId: req.body.id })
+      .expect(201);
+    const repId = generated.body.signers.find(
+      (s: { role: string }) => s.role === 'organization_representative',
+    ).id as string;
+    await request(server)
+      .patch(`/adoptions/contracts/${generated.body.id}/data`)
+      .set('Authorization', `Bearer ${refugeToken}`)
+      .send({ weightKg: 9, healthStatusAtDelivery: 'Sano.' })
+      .expect(200);
+
+    // B pasa a ser el representante legal y firma la parte de la organización.
+    await request(server)
+      .post('/org/legal-representative')
+      .set('Authorization', `Bearer ${bToken}`)
+      .send({
+        role: 'legal_representative',
+        fullName: 'Representante B',
+        documentType: 'cedula_ciudadania',
+        documentNumber: '80.333.444',
+        position: 'Presidente',
+        signatureBase64: SECOND_SIGNATURE_PNG,
+        signatureContentType: 'image/png',
+      })
+      .expect(201);
+    const signed = await request(server)
+      .post(`/adoptions/contracts/${generated.body.id}/signatures`)
+      .set('Authorization', `Bearer ${bToken}`)
+      .send({ signerId: repId })
+      .expect(201);
+    const rep = signed.body.signers.find((s: { id: string }) => s.id === repId);
+    expect(rep).toMatchObject({ fullName: 'Representante B' });
+    // La copia sellada se envía al correo guardado del firmante: debe ser el de B.
+    const row = await admin.adoptionContract.findUniqueOrThrow({
+      where: { id: generated.body.id },
+    });
+    const stored = (row.signers as Array<{ id: string; email?: string }>).find(
+      (s) => s.id === repId,
+    );
+    expect(stored?.email).toBe(bEmail.toLowerCase());
+    expect(stored?.email).not.toBe(refugeEmail.toLowerCase());
+  });
 });
