@@ -27,6 +27,7 @@ describe('Org urgent announcements', () => {
   const admin = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
   const createdOrgIds: string[] = [];
   const sent: NotificationMessage[] = [];
+  const verifications: NotificationMessage[] = [];
   const tag = randomUUID().slice(0, 8);
   const shared = `shared-${tag}@test.local`;
   const adopterOnly = `adopter-${tag}@test.local`;
@@ -74,8 +75,7 @@ describe('Org urgent announcements', () => {
       .expect(201);
     createdOrgIds.push(person.body.user.organizationId);
     if (verify) {
-      const find = () =>
-        sent.find((m) => m.to === email && /verificar-correo\?token=/.test(m.body ?? ''));
+      const find = () => verifications.find((m) => m.to === email);
       const start = Date.now();
       while (!find() && Date.now() - start < 15_000) await new Promise((r) => setTimeout(r, 50));
       const mail = find();
@@ -134,7 +134,10 @@ describe('Org urgent announcements', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(NOTIFICATION_TRANSPORT)
       .useValue({
-        send: async (m: NotificationMessage) => void sent.push(m),
+        // Verification links go apart: they arrive asynchronously and must
+        // never be mistaken for an announcement.
+        send: async (m: NotificationMessage) =>
+          void (/verificar-correo\?token=/.test(m.body ?? '') ? verifications : sent).push(m),
       } satisfies NotificationPort)
       .compile();
     app = moduleRef.createNestApplication();
@@ -352,17 +355,20 @@ describe('Org urgent announcements', () => {
       (await request(server).get('/auth/me').set(auth(person.body.tokens.accessToken)).expect(200))
         .body as { emailVerified: boolean };
     expect((await me()).emailVerified).toBe(false);
-    sent.length = 0;
+    verifications.length = 0;
     await request(server)
       .post('/auth/email-verification')
       .set(auth(person.body.tokens.accessToken))
       .expect(200)
       .expect(({ body }) => expect(body).toEqual({ alreadyVerified: false }));
-    await waitForSent(1);
+    const start = Date.now();
+    while (verifications.length < 1 && Date.now() - start < 15_000) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
     const token = decodeURIComponent(
-      /verificar-correo\?token=([\w%-]+)/.exec(sent[0].body ?? '')?.[1] as string,
+      /verificar-correo\?token=([\w%-]+)/.exec(verifications[0]?.body ?? '')?.[1] as string,
     );
-    expect(sent[0].to).toBe(late);
+    expect(verifications[0].to).toBe(late);
     await request(server).post('/auth/email-verification/confirm').send({ token: 'x' }).expect(400);
     await request(server).post('/auth/email-verification/confirm').send({ token }).expect(204);
     // Single use.
