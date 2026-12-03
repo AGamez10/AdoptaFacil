@@ -12,6 +12,7 @@ import {
 import { AppModule } from '../src/app.module';
 import { PAYMENT_PORT } from '../src/core/payments/payment.port';
 import { purgeOrganizations } from './support/cleanup';
+import { approveTestOrganization, formalizeTestOrganization } from './support/organization-status';
 import { completeTestProfile } from './support/profile';
 import { LEGAL_PERSON, LEGAL_ORG } from './support/legal';
 
@@ -67,6 +68,9 @@ describe('Sponsorships base (RF17 · T-056)', () => {
         password,
       })
       .expect(201);
+    // Run-final M1: only an approved, formalized organization collects.
+    await approveTestOrganization(admin, res.body.user.organizationId);
+    await formalizeTestOrganization(admin, res.body.user.organizationId);
     return { token: res.body.tokens.accessToken, orgId: res.body.user.organizationId };
   }
 

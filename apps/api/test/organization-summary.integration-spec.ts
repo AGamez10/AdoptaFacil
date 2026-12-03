@@ -204,6 +204,9 @@ describe('Organization summary (S2-08, M13)', () => {
     });
 
     // --- sponsorshipsActive: 1 active, 1 suspended (excluded) ------------------
+    // Solo organizaciones formalizadas cobran (donaciones y, desde run-final M1,
+    // también apadrinamientos): se formaliza mientras dura el cobro.
+    await formalizeTestOrganization(admin, owner.orgId, 'formalizada');
     const plan1 = await request(server)
       .post('/sponsorship-plans')
       .set('Authorization', `Bearer ${owner.token}`)
@@ -235,8 +238,6 @@ describe('Organization summary (S2-08, M13)', () => {
       .set('Authorization', `Bearer ${personB}`)
       .send({ planId: plan2.body.id })
       .expect(201);
-    // Solo organizaciones formalizadas cobran: se formaliza mientras dura el cobro.
-    await formalizeTestOrganization(admin, owner.orgId, 'formalizada');
     await request(server)
       .post(`/sponsorships/${sponsorship2.body.id}/suspend`)
       .set('Authorization', `Bearer ${owner.token}`)

@@ -11,6 +11,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Request } from 'express';
 import {
   Role,
@@ -64,7 +65,10 @@ export class DonationsController {
    * an account ONLY when a valid bearer token is present (guest checkout).
    */
   @Post()
-  @UseGuards(OptionalJwtAuthGuard)
+  // Run-final B4: each call opens a Mercado Pago order on the organization's
+  // account, so a guest checkout gets a per-client budget (20 per 10 min).
+  @UseGuards(ThrottlerGuard, OptionalJwtAuthGuard)
+  @Throttle({ default: { limit: 20, ttl: 10 * 60_000 } })
   create(
     @CurrentUser() actor: RequestUser | undefined,
     @Body(new ZodValidationPipe(createDonationSchema)) dto: CreateDonationInput,
