@@ -15,6 +15,7 @@ import {
   mercadoPagoReferenceFor,
   mercadoPagoSignatureV1,
   orderTtlDays,
+  refundedTotalOf,
 } from './mercadopago-payment.adapter';
 
 const ORG_ID = '11111111-2222-3333-4444-555555555555';
@@ -627,5 +628,30 @@ describe('Mercado Pago notification helpers', () => {
       refunds: [{ id: '77', amount: '52500', status: 'approved' }],
     });
     expect(JSON.stringify(snap)).not.toContain('someone@example.com');
+  });
+});
+
+describe('refundedTotalOf (run-final M3)', () => {
+  it('is 0 without refunds', () => {
+    expect(refundedTotalOf(undefined, undefined)).toBe(0);
+    expect(refundedTotalOf(0, [])).toBe(0);
+  });
+  it('uses the reported total of a payment', () => {
+    expect(refundedTotalOf(20000, undefined)).toBe(20000);
+    expect(refundedTotalOf('15000.00', null)).toBe(15000);
+  });
+  it('adds only the refunds that are done in an order', () => {
+    expect(
+      refundedTotalOf(undefined, [
+        { id: 'R1', amount: '10000.00', status: 'processed' },
+        { id: 'R2', amount: '5000.00', status: 'approved' },
+        { id: 'R3', amount: '7000.00', status: 'in_process' },
+        { id: 'R4', amount: '3000.00', status: 'rejected' },
+      ]),
+    ).toBe(15000);
+  });
+  it('takes the larger of the reported total and the listed refunds, never negative', () => {
+    expect(refundedTotalOf(12000, [{ amount: 10000, status: 'approved' }])).toBe(12000);
+    expect(refundedTotalOf(-5, [{ amount: -100 }])).toBe(0);
   });
 });

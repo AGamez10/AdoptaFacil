@@ -690,6 +690,152 @@ describe('Donations with Mercado Pago (OAuth of the organization, no split)', ()
     expect(await admin.donationReversal.count({ where: { donationId: id } })).toBe(1);
   });
 
+  it('run-final M3: a partial refund stops counting toward the campaign and annuls the certificate', async () => {
+    const campaign = await request(server)
+      .post('/campaigns')
+      .set('Authorization', `Bearer ${orgToken}`)
+      .send({
+        title: 'Cirugía de Luna',
+        category: 'surgeries',
+        goalAmount: 1_000_000,
+        deadline: '2027-06-30T00:00:00.000Z',
+      })
+      .expect(201);
+    const campaignId = campaign.body.id as string;
+    const raised = async () =>
+      (await request(server).get(`/public/campaigns/${campaignId}`).expect(200)).body
+        .raisedAmount as number;
+    const donateToCampaign = async () =>
+      (
+        await request(server)
+          .post('/donations')
+          .send({
+            ...LEGAL_GUEST,
+            organizationId: orgId,
+            intendedAmount: 50000,
+            idempotencyKey: `mp-m3-${randomUUID()}`,
+            concept: { kind: 'campaign', id: campaignId },
+            payer: { email: 'donante@test.local', fullName: 'Ana Donante' },
+          })
+          .expect(201)
+      ).body as {
+        id: string;
+        collectionId: string;
+        amountCharged: number;
+        breakdown: { net: number };
+      };
+    const partialAudits = (id: string) =>
+      admin.auditLog.count({
+        where: { organizationId: orgId, action: 'donation.partially_refunded', entityId: id },
+      });
+
+    // 1) Payments API: approved, then "approved / partially_refunded" with 20 000 back.
+    const d1 = await donateToCampaign();
+    const paymentBody = {
+      id: 920001,
+      status: 'approved',
+      status_detail: 'accredited',
+      collector_id: Number(mpUserId),
+      external_reference: d1.collectionId,
+      transaction_amount: d1.amountCharged,
+      currency_id: 'COP',
+    };
+    payments.set('920001', { token: orgAccess, body: paymentBody });
+    await notify('920001').expect(200);
+    expect(await raised()).toBe(d1.breakdown.net);
+    const certificate = await admin.donationCertificate.findUnique({
+      where: { donationId: d1.id },
+    });
+    expect(certificate).not.toBeNull();
+    const publicCheck = async () =>
+      (await request(server).get(`/public/donations/certificates/${certificate!.code}`).expect(200))
+        .body.revokedAt as string | null;
+    expect(await publicCheck()).toBeNull();
+
+    payments.set('920001', {
+      token: orgAccess,
+      body: {
+        ...paymentBody,
+        status_detail: 'partially_refunded',
+        transaction_amount_refunded: 20000,
+        refunds: [{ id: 1, amount: 20000, status: 'approved' }],
+      },
+    });
+    await notify('920001').expect(200);
+    await notify('920001').expect(200); // repeated: subtracts nothing more
+    expect(await raised()).toBe(d1.breakdown.net - 20000);
+    expect(await partialAudits(d1.id)).toBe(1);
+    const refund = await admin.donationRefund.findUnique({ where: { donationId: d1.id } });
+    expect(refund?.refundedAmount).toBe(20000);
+    // The certificate is annulled from the first refund and cannot be re-generated.
+    expect(await publicCheck()).toEqual(refund!.firstRefundedAt.toISOString());
+    await request(server)
+      .post(`/donations/${d1.id}/certificate`)
+      .set('Authorization', `Bearer ${orgToken}`)
+      .expect(422);
+    // The donation and its receipt are not rewritten.
+    expect((await admin.donation.findUnique({ where: { id: d1.id } }))?.status).toBe('approved');
+
+    // A later FULL refund subtracts only what is left (never twice).
+    payments.set('920001', {
+      token: orgAccess,
+      body: { ...paymentBody, status: 'refunded', status_detail: 'refunded' },
+    });
+    await notify('920001').expect(200);
+    expect(await raised()).toBe(0);
+
+    // 2) Orders API: still "processed", with a processed refund of 10 000.
+    const d2 = await donateToCampaign();
+    const amount = d2.amountCharged.toFixed(2);
+    const order = (over: Record<string, unknown> = {}) => ({
+      id: 'ORDM3',
+      status: 'processed',
+      status_detail: 'accredited',
+      external_reference: d2.collectionId,
+      total_amount: amount,
+      total_paid_amount: amount,
+      transactions: {
+        payments: [
+          {
+            id: 'PAYM3',
+            amount,
+            status: 'processed',
+            payment_method: { id: 'visa', type: 'credit_card' },
+          },
+        ],
+      },
+      ...over,
+    });
+    orders.set('ORDM3', { token: orgAccess, body: order() });
+    await notifyOrder('ORDM3', { reference: d2.collectionId }).expect(200);
+    expect(await raised()).toBe(d2.breakdown.net);
+    orders.set('ORDM3', {
+      token: orgAccess,
+      body: order({
+        status_detail: 'partially_refunded',
+        transactions: {
+          payments: [
+            {
+              id: 'PAYM3',
+              amount,
+              status: 'processed',
+              status_detail: 'partially_refunded',
+              payment_method: { id: 'visa', type: 'credit_card' },
+            },
+          ],
+          refunds: [{ id: 'REFM3', amount: '10000.00', status: 'processed' }],
+        },
+      }),
+    });
+    await notifyOrder('ORDM3', { reference: d2.collectionId }).expect(200);
+    expect(await raised()).toBe(d2.breakdown.net - 10000);
+    expect(await partialAudits(d2.id)).toBe(1);
+    // A refund that is not done yet does not count.
+    expect(
+      (await admin.donationRefund.findUnique({ where: { donationId: d2.id } }))?.refundedAmount,
+    ).toBe(10000);
+  });
+
   it('a grant Mercado Pago no longer honors blocks donations until the org reconnects', async () => {
     await admin.organizationMercadoPagoConnection.update({
       where: { organizationId: orgId },

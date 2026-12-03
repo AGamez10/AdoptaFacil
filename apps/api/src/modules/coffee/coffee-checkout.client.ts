@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { MERCADOPAGO_RESOURCE_ID_PATTERN, isMercadoPagoCheckoutUrl } from '@adoptafacil/contracts';
 import type { Env } from '../../config/env.validation';
 import { mercadoPagoTimeoutSignal } from '../../core/payments/mercadopago-http';
+import { refundedTotalOf } from '../../core/payments/mercadopago-payment.adapter';
 
 export type CoffeeCheckoutFetch = typeof fetch;
 
@@ -15,6 +16,8 @@ export interface CoffeePaymentReadBack {
   amount: number;
   currency: string | null;
   liveMode: boolean | null;
+  /** Total devuelto (COP) de un pago que sigue aprobado: reembolso parcial. */
+  refundedAmount?: number;
 }
 
 function str(value: unknown): string | null {
@@ -165,6 +168,7 @@ export class CoffeeCheckoutClient {
       amount: integer(b.transaction_amount),
       currency: str(b.currency_id),
       liveMode: typeof b.live_mode === 'boolean' ? b.live_mode : null,
+      refundedAmount: refundedTotalOf(b.transaction_amount_refunded, b.refunds),
     };
   }
 }

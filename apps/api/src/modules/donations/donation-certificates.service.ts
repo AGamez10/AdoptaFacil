@@ -76,6 +76,12 @@ export class DonationCertificatesService {
           select: { id: true },
         });
         if (reversed) return;
+        // Ni uno reembolsado en parte (auditoría run-final M3).
+        const refunded = await tx.donationRefund.findUnique({
+          where: { donationId: input.donationId },
+          select: { donationId: true },
+        });
+        if (refunded) return;
         await this.issueInTx(tx, input); // null ⇒ no elegible (gating RF14), no es un error.
       });
     } catch (error) {
@@ -120,9 +126,13 @@ export class DonationCertificatesService {
           where: { donationId: donation.id },
           select: { id: true },
         });
-        if (reversal) {
+        const refund = await tx.donationRefund.findUnique({
+          where: { donationId: donation.id },
+          select: { donationId: true },
+        });
+        if (reversal || refund) {
           throw new UnprocessableEntityException(
-            'El pago de esta donación se reembolsó o se contracargó: su certificado está anulado.',
+            'El pago de esta donación se reembolsó (total o parcialmente) o se contracargó: su certificado está anulado.',
           );
         }
 
