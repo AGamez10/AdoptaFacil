@@ -68,6 +68,10 @@ const ResetPasswordPage = lazyPage(
   () => import('../../features/auth/pages/reset-password-page'),
   'ResetPasswordPage',
 );
+const VerifyEmailPage = lazyPage(
+  () => import('../../features/auth/pages/verify-email-page'),
+  'VerifyEmailPage',
+);
 const AcceptInvitationPage = lazyPage(
   () => import('../../features/auth/pages/accept-invitation-page'),
   'AcceptInvitationPage',
@@ -345,6 +349,8 @@ export function AppRoutes() {
           HANDOFF(@fabian): minimal shell route for the auth reset page (the page
           itself lives in features/auth). Cross-review this single line. */}
           <Route path="/reset-password" element={<ResetPasswordPage />} />
+          {/* run-final M5: enlace de confirmación del correo de la cuenta. */}
+          <Route path="/verificar-correo" element={<VerifyEmailPage />} />
           {/* Enlace del correo de invitación a un equipo ({WEB_BASE_URL}/invitacion#token=…):
           pública, la persona invitada aún no tiene cuenta. */}
           <Route path="/invitacion" element={<AcceptInvitationPage />} />

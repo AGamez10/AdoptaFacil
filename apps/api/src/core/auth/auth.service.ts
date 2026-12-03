@@ -34,7 +34,7 @@ import { DEFAULT_ANIMAL_BREEDS } from '../../modules/animals/animal-breeds.catal
 import type { Env } from '../../config/env.validation';
 import type { RequestUser } from './auth.types';
 import { PasswordService } from './password.service';
-import { buildPasswordResetLink } from './password-reset-link';
+import { buildEmailVerificationLink, buildPasswordResetLink } from './password-reset-link';
 import { TokenService } from './token.service';
 
 /** How long a password-reset token stays valid (short-lived, single-use). */
@@ -45,6 +45,8 @@ const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
  * — never reveals which condition failed, to avoid leaking token state.
  */
 const INVALID_RESET_TOKEN = 'Invalid or expired password reset token';
+const EMAIL_VERIFICATION_TTL_MS = 48 * 60 * 60 * 1000; // 48 hours
+const INVALID_VERIFICATION_TOKEN = 'Invalid or expired email verification link';
 
 @Injectable()
 export class AuthService {
@@ -178,6 +180,8 @@ export class AuthService {
       });
     });
     await this.legal.notifyAcceptance(normalizedEmail, acceptances);
+    // run-final M5: the address is not trusted until its owner opens the link.
+    await this.sendEmailVerification(userId, organizationId, normalizedEmail);
 
     const user: AuthenticatedUser = {
       id: userId,
@@ -278,7 +282,14 @@ export class AuthService {
     const profile = await this.prisma.withOrgContext(principal.organizationId, (tx) =>
       tx.user.findUnique({ where: { id: principal.id } }),
     );
-    return this.toAuthenticatedUser(principal, profile);
+    const credential = await this.prisma.authCredential.findUnique({
+      where: { userId: principal.id },
+      select: { emailVerifiedAt: true },
+    });
+    return {
+      ...this.toAuthenticatedUser(principal, profile),
+      emailVerified: !!credential?.emailVerifiedAt,
+    };
   }
 
   /**
@@ -348,6 +359,7 @@ export class AuthService {
               authProvider: 'google',
               passwordHash,
               sessionsRevokedAt: new Date(),
+              emailVerifiedAt: existing.emailVerifiedAt ?? new Date(),
             },
           });
           await tx.pushSubscription.deleteMany({ where: { userId: existing.userId } });
@@ -420,6 +432,8 @@ export class AuthService {
           passwordHash,
           authProvider: 'google',
           googleSub: claims.sub,
+          // Google vouched for the mailbox (`email_verified`, checked above).
+          emailVerifiedAt: new Date(),
         },
       });
       await this.audit.recordWithTx(tx, {
@@ -578,7 +592,12 @@ export class AuthService {
       await tx.authCredential.update({
         where: { userId: credential.userId },
         // RA-01: access tokens issued before the reset stop working at once.
-        data: { passwordHash, sessionsRevokedAt: new Date() },
+        // run-final M5: opening the emailed link proves the mailbox.
+        data: {
+          passwordHash,
+          sessionsRevokedAt: new Date(),
+          emailVerifiedAt: credential.emailVerifiedAt ?? new Date(),
+        },
       });
       // Auditoría run-4 F6: every OTHER pending reset link dies with this one
       // (an older link must not be able to undo the owner's new password).
@@ -605,5 +624,91 @@ export class AuthService {
     });
     // Never log the token or the new password.
     this.logger.log('Password reset completed for a user (sessions revoked)');
+  }
+
+  /**
+   * run-final M5: `POST /auth/email-verification` — the signed-in owner asks
+   * for a new link. Nothing is sent when the address is already verified.
+   */
+  async requestEmailVerification(actor: RequestUser): Promise<{ alreadyVerified: boolean }> {
+    const credential = await this.prisma.authCredential.findUnique({
+      where: { userId: actor.id },
+      select: { email: true, emailVerifiedAt: true, organizationId: true },
+    });
+    if (!credential) throw new UnauthorizedException();
+    if (credential.emailVerifiedAt) return { alreadyVerified: true };
+    await this.sendEmailVerification(actor.id, credential.organizationId, credential.email);
+    return { alreadyVerified: false };
+  }
+
+  /**
+   * run-final M5: `POST /auth/email-verification/confirm` — consume the
+   * single-use link. A missing, expired, used or foreign token gets the same
+   * generic error. Verifies only the address the link was sent to.
+   */
+  async confirmEmailVerification(token: string): Promise<void> {
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const record = await this.prisma.emailVerificationToken.findUnique({ where: { tokenHash } });
+    if (!record || record.usedAt || record.expiresAt.getTime() <= Date.now()) {
+      throw new BadRequestException(INVALID_VERIFICATION_TOKEN);
+    }
+    const credential = await this.prisma.authCredential.findUnique({
+      where: { userId: record.userId },
+    });
+    if (!credential) throw new BadRequestException(INVALID_VERIFICATION_TOKEN);
+    await this.prisma.withOrgContext(credential.organizationId, async (tx) => {
+      const claimed = await tx.emailVerificationToken.updateMany({
+        where: { id: record.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count !== 1) throw new BadRequestException(INVALID_VERIFICATION_TOKEN);
+      if (!credential.emailVerifiedAt) {
+        await tx.authCredential.update({
+          where: { id: credential.id },
+          data: { emailVerifiedAt: new Date() },
+        });
+      }
+      await this.audit.recordWithTx(tx, {
+        organizationId: credential.organizationId,
+        actorUserId: credential.userId,
+        action: 'auth.email_verified',
+        entityType: 'user',
+        entityId: credential.userId,
+      });
+    });
+  }
+
+  /** Best-effort: never fails registration (the owner can ask again). */
+  private async sendEmailVerification(
+    userId: string,
+    organizationId: string,
+    email: string,
+  ): Promise<void> {
+    try {
+      const token = randomBytes(32).toString('base64url');
+      const tokenHash = createHash('sha256').update(token).digest('hex');
+      await this.prisma.withOrgContext(organizationId, (tx) =>
+        tx.emailVerificationToken.create({
+          data: {
+            userId,
+            tokenHash,
+            expiresAt: new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS),
+          },
+        }),
+      );
+      const link = buildEmailVerificationLink(this.webBaseUrl, token);
+      await this.notifications.send({
+        to: email,
+        subject: 'Confirma tu correo en AdoptaFácil',
+        body:
+          'Hola,\n\n' +
+          'Abre este enlace para confirmar que este correo es tuyo (caduca en 48 horas):\n\n' +
+          `${link}\n\n` +
+          'Si no creaste una cuenta en AdoptaFácil, ignora este correo.',
+      });
+    } catch (error) {
+      // Never the token, the link or the address in the log.
+      this.logger.warn(`No se pudo enviar la verificación de correo: ${(error as Error).message}`);
+    }
   }
 }

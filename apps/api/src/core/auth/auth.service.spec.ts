@@ -94,7 +94,9 @@ describe('AuthService — Owner on organization registration (T-012b)', () => {
       legalAcceptances: ORG_LEGAL,
     });
 
-    expect(withOrgContext).toHaveBeenCalledTimes(1);
+    // One transaction for the account; the second call only stores the
+    // email-verification link (run-final M5, best-effort, after the commit).
+    expect(withOrgContext).toHaveBeenCalledTimes(2);
     expect(tx.organization.create).toHaveBeenCalledTimes(1);
     expect(tx.user.create).toHaveBeenCalledTimes(1);
     expect(tx.authCredential.create).toHaveBeenCalledTimes(1);

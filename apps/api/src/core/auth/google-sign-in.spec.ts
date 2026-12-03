@@ -234,6 +234,7 @@ describe('AuthService.googleSignIn — pre-hijacking (AF-N02)', () => {
         passwordHash: 'random-hash',
         // RA-01: the previous holder's access tokens die at once.
         sessionsRevokedAt: expect.any(Date),
+        emailVerifiedAt: expect.any(Date),
       },
     });
     // Audit run-4 F6: the previous holder's pending reset links die too.
