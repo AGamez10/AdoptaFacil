@@ -73,6 +73,7 @@ export class TokenService {
       org: principal.organizationId,
       typ: principal.accountType,
       email: principal.email,
+      iat_ms: Date.now(),
     };
     if (mfaVerifiedAt) {
       claims.mfa_at = Math.floor(mfaVerifiedAt.getTime() / 1000);

@@ -62,7 +62,12 @@ export class JwtAuthGuard implements CanActivate {
     };
 
     // RA-01: a token issued before a password reset / first Google link is dead.
-    await assertSessionNotRevoked(this.prisma, claims.sub, (claims as { iat?: number }).iat);
+    await assertSessionNotRevoked(
+      this.prisma,
+      claims.sub,
+      (claims as { iat?: number }).iat,
+      claims.iat_ms,
+    );
 
     const path = (request.originalUrl ?? request.url ?? '').split('?')[0];
     // Run-2 R-04: a removed member's still-valid access token stops working at

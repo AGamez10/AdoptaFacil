@@ -1,7 +1,9 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { AccessTokenClaims } from '@adoptafacil/contracts';
+import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthenticatedRequest } from './auth.types';
+import { assertSessionNotRevoked } from './membership';
 
 /**
  * Like {@link JwtAuthGuard} but never gates access: it ALWAYS returns `true`.
@@ -20,9 +22,12 @@ import type { AuthenticatedRequest } from './auth.types';
  */
 @Injectable()
 export class OptionalJwtAuthGuard implements CanActivate {
-  constructor(private readonly jwt: JwtService) {}
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
+  ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const header = request.headers.authorization;
     if (!header || !header.startsWith('Bearer ')) {
@@ -30,6 +35,15 @@ export class OptionalJwtAuthGuard implements CanActivate {
     }
     try {
       const claims = this.jwt.verify<AccessTokenClaims>(header.slice('Bearer '.length));
+      // Run-final B8 (RA-01): a token revoked by a password reset, first
+      // Google link or second-factor reset never acts as the account here
+      // either; the request goes on as a guest.
+      await assertSessionNotRevoked(
+        this.prisma,
+        claims.sub,
+        (claims as { iat?: number }).iat,
+        claims.iat_ms,
+      );
       request.user = {
         id: claims.sub,
         organizationId: claims.org,
@@ -38,8 +52,8 @@ export class OptionalJwtAuthGuard implements CanActivate {
         mfaAt: typeof claims.mfa_at === 'number' ? claims.mfa_at : undefined,
       };
     } catch {
-      // Invalid/expired token on a route that never requires one: proceed as
-      // a guest rather than rejecting the request.
+      // Invalid/expired/revoked token on a route that never requires one:
+      // proceed as a guest rather than rejecting the request.
     }
     return true;
   }

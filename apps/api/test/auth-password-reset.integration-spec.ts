@@ -208,4 +208,32 @@ describe('Password recovery: sibling links and live access tokens (audit run-4 F
       .set('Authorization', `Bearer ${login.body.tokens.accessToken}`)
       .expect(200);
   });
+
+  it('run-final B9: a token minted in the same second as the reset, before it, dies too', async () => {
+    notifications.sent.length = 0;
+    await request(server).post('/auth/password-reset').send({ email }).expect(202);
+    const link = tokenFromLink(notifications.sent[0].body);
+    const before = await request(server)
+      .post('/auth/login')
+      .send({ email, password: 'ownerpassword123' })
+      .expect(200);
+    // No waiting: the reset lands (almost always) in the same second.
+    await request(server)
+      .post('/auth/password-reset/confirm')
+      .send({ token: link, password: 'thirdpassword123' })
+      .expect(204);
+    const dead = await request(server)
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${before.body.tokens.accessToken}`)
+      .expect(401);
+    expect(dead.body.code).toBe('SESSION_REVOKED');
+    const after = await request(server)
+      .post('/auth/login')
+      .send({ email, password: 'thirdpassword123' })
+      .expect(200);
+    await request(server)
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${after.body.tokens.accessToken}`)
+      .expect(200);
+  });
 });

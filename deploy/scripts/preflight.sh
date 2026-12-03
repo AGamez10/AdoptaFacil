@@ -15,10 +15,14 @@ warn() { warnings+=("$*"); }
 for key in APP_DOMAIN ACME_EMAIL POSTGRES_PASSWORD APP_DB_PASSWORD JWT_SECRET SIGNATURE_ENCRYPTION_KEY; do
   [ -n "${!key:-}" ] || err "deploy/.env: falta $key"
 done
-for key in POSTGRES_PASSWORD APP_DB_PASSWORD JWT_SECRET; do
+for key in POSTGRES_PASSWORD APP_DB_PASSWORD; do
   v="${!key:-}"
   [ -z "$v" ] || [ "${#v}" -ge 24 ] || err "deploy/.env: $key tiene ${#v} caracteres; usa openssl rand -hex 24"
 done
+# La API no arranca en producción con una llave de sesión de menos de 32 caracteres.
+[ -z "${JWT_SECRET:-}" ] || [ "${#JWT_SECRET}" -ge 32 ] || err "deploy/.env: JWT_SECRET tiene ${#JWT_SECRET} caracteres; usa openssl rand -hex 32"
+[ "${JWT_SECRET:-}" != "dev-only-insecure-jwt-secret-change-me" ] || err "deploy/.env: JWT_SECRET es el valor de desarrollo"
+
 [[ "${APP_DB_PASSWORD:-}" =~ ^[A-Za-z0-9]*$ ]] || err "deploy/.env: APP_DB_PASSWORD solo admite letras y números"
 [[ "${SIGNATURE_ENCRYPTION_KEY:-}" =~ ^[0-9a-fA-F]{64}$ ]] || err "deploy/.env: SIGNATURE_ENCRYPTION_KEY debe ser openssl rand -hex 32 (64 hex)"
 [[ "${APP_DOMAIN:-}" != http* && "${APP_DOMAIN:-}" != */* ]] || err "deploy/.env: APP_DOMAIN va sin https:// ni barras"

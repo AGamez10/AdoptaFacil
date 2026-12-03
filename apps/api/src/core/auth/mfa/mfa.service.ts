@@ -179,6 +179,12 @@ export class MfaService {
   async resetFactor(userId: string): Promise<boolean> {
     const { count } = await this.prisma.authMfaFactor.deleteMany({ where: { userId } });
     await this.tokens.revokeAllSessions(userId);
+    // Run-final B10: the access token verified with the old factor dies now,
+    // not when it expires (same RA-01 cut-off as a password reset).
+    await this.prisma.authCredential.updateMany({
+      where: { userId },
+      data: { sessionsRevokedAt: new Date() },
+    });
     await this.redis.del(FAILURE_KEY(userId));
     return count > 0;
   }

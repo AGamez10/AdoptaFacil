@@ -167,6 +167,11 @@ export interface AccessTokenClaims {
    *  ADDITIVE, optional: only present on a platform-staff session that
    *  verified its code (see `platform-workspace.ts`). Absent = no MFA yet. */
   mfa_at?: number;
+  /** When the token was issued, as epoch MILLISECONDS (run-final B9). `iat`
+   *  has one-second resolution, so a token minted in the same second as a
+   *  session revocation could not be told apart from the new session's.
+   *  ADDITIVE, optional: older tokens fall back to `iat`. */
+  iat_ms?: number;
 }
 
 // ============================================================================

@@ -39,16 +39,20 @@ export const SESSION_REVOKED = 'SESSION_REVOKED';
 
 /**
  * Audit run-4 RA-01: an access token issued BEFORE the account's sessions were
- * revoked (password reset completed, first Google link) stops working at once
- * instead of living out its 15 minutes. `auth_credentials` is the global
- * identity index (no RLS): a single keyed read by the unique `user_id`.
- * Tokens minted in the same second as the revocation are accepted (`iat` has
- * one-second resolution and the new session is issued right after it).
+ * revoked (password reset completed, first Google link, second-factor reset)
+ * stops working at once instead of living out its 15 minutes.
+ * `auth_credentials` is the global identity index (no RLS): a single keyed
+ * read by the unique `user_id`.
+ *
+ * Run-final B9: compared in MILLISECONDS. Tokens carry `iat_ms`; an older
+ * token without it falls back to `iat` (seconds), so one minted in the same
+ * second as the revocation, before it, no longer survives.
  */
 export async function assertSessionNotRevoked(
   prisma: PrismaService,
   userId: string,
   issuedAtSeconds: number | undefined,
+  issuedAtMs?: number,
 ): Promise<void> {
   const credential = await prisma.authCredential.findUnique({
     where: { userId },
@@ -56,8 +60,13 @@ export async function assertSessionNotRevoked(
   });
   const revokedAt = credential?.sessionsRevokedAt;
   if (!revokedAt) return;
-  const revokedAtSeconds = Math.floor(revokedAt.getTime() / 1000);
-  if (typeof issuedAtSeconds !== 'number' || issuedAtSeconds < revokedAtSeconds) {
+  const issuedMs =
+    typeof issuedAtMs === 'number'
+      ? issuedAtMs
+      : typeof issuedAtSeconds === 'number'
+        ? issuedAtSeconds * 1000
+        : undefined;
+  if (issuedMs === undefined || issuedMs < revokedAt.getTime()) {
     throw new UnauthorizedException({
       statusCode: 401,
       code: SESSION_REVOKED,
