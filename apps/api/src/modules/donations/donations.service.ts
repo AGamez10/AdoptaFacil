@@ -58,7 +58,7 @@ import {
   MERCADOPAGO_REFERENCE_PREFIX,
   mercadoPagoNotificationType,
 } from '../../core/payments/mercadopago-payment.adapter';
-import { isFormalState } from '../reports/report-legal-effect';
+import { OrganizationCollectionEligibilityService } from '../payments/organization-collection-eligibility.service';
 import {
   rankDirectory,
   toDirectoryOrganization,
@@ -151,6 +151,8 @@ export class DonationsService {
   /** ADR-PAG-003: Mercado Pago driver ⇒ the collector is the org's OAuth grant. */
   private readonly mercadopago: boolean;
 
+  private readonly collectionEligibility: OrganizationCollectionEligibilityService;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenant: TenantContextService,
@@ -167,6 +169,7 @@ export class DonationsService {
     @Optional() private readonly custodyPayments?: CustodyOnlinePaymentsService,
   ) {
     this.webBaseUrl = config.get('WEB_BASE_URL', { infer: true });
+    this.collectionEligibility = new OrganizationCollectionEligibilityService(prisma);
     this.certificatesEnabled =
       config.get('FEATURE_DONATION_CERTIFICATES', { infer: true }) === true;
     const driver = config.get('PAYMENT_DRIVER', { infer: true });
@@ -1329,20 +1332,9 @@ export class DonationsService {
    * be operationally `approved` (AF-023, P1-2) AND minimally formalized — a
    * legal person (ESAL, formalizada or esal_rte). Informal groups never collect.
    */
-  private async isApprovedOrganization(organizationId: string): Promise<boolean> {
-    const org = await this.prisma.organization.findUnique({
-      where: { id: organizationId },
-      select: { status: true },
-    });
-    if (org?.status !== 'approved') return false;
-    // organization_profiles is tenant-scoped (RLS): read it in the org's context.
-    const profile = await this.prisma.withOrgContext(organizationId, (tx) =>
-      tx.organizationProfile.findUnique({
-        where: { organizationId },
-        select: { formalizationState: true },
-      }),
-    );
-    return isFormalState(profile?.formalizationState ?? 'informal');
+  private isApprovedOrganization(organizationId: string): Promise<boolean> {
+    // One shared predicate for every collecting path (run-final A1/M1).
+    return this.collectionEligibility.mayCollect(organizationId);
   }
 
   private async organizationNamesById(ids: string[]): Promise<Map<string, string>> {

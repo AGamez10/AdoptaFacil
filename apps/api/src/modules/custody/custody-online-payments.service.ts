@@ -36,6 +36,7 @@ import { type InboxNotice, InboxService } from '../../core/notifications/inbox/i
 import { PAYMENT_PORT } from '../../core/payments/payment.port';
 import { TenantContextService } from '../../core/tenant/tenant-context.service';
 import { MercadoPagoConnectionsService } from '../payments/mercadopago-connections.service';
+import { OrganizationCollectionEligibilityService } from '../payments/organization-collection-eligibility.service';
 import { CustodyBillingService } from './custody-billing.service';
 import { CHARGE_INCLUDE, CustodyCoreService } from './custody-core.service';
 import { actorNameOf, formatCop, todayInColombia } from './custody.util';
@@ -96,6 +97,7 @@ export class CustodyOnlinePaymentsService {
     private readonly tenant: TenantContextService,
     @Inject(PAYMENT_PORT) private readonly payments: PaymentPort,
     config: ConfigService<Env, true>,
+    private readonly collectionEligibility: OrganizationCollectionEligibilityService,
     @Optional() private readonly connections?: MercadoPagoConnectionsService,
     @Optional() private readonly inbox?: InboxService,
   ) {
@@ -105,8 +107,14 @@ export class CustodyOnlinePaymentsService {
 
   // --- Interruptor de la organización ----------------------------------------
 
-  /** Con Mercado Pago como pasarela, cobrar exige la cuenta conectada y activa. */
+  /**
+   * Cobrar exige la misma regla que las donaciones (P1-2): organización
+   * aprobada y formalizada. Una suspendida, en borrador, rechazada o informal
+   * no abre cobros nuevos (run-final A1). Con Mercado Pago como pasarela,
+   * además, la cuenta conectada y activa.
+   */
   private async canCollect(organizationId: string): Promise<boolean> {
+    if (!(await this.collectionEligibility.mayCollect(organizationId))) return false;
     if (!this.mercadopago) return true;
     return (await this.connections?.hasActiveConnection(organizationId)) === true;
   }
@@ -139,6 +147,11 @@ export class CustodyOnlinePaymentsService {
       if (input.acceptResponsibility !== true) {
         throw new BadRequestException(
           'Para encender el pago en línea debes aceptar que la organización responde por la facturación y los impuestos de estos cobros.',
+        );
+      }
+      if (!(await this.collectionEligibility.mayCollect(organizationId))) {
+        throw new ConflictException(
+          'El pago en línea se habilita cuando la plataforma aprueba la organización y su formalización está completa.',
         );
       }
       if (!(await this.canCollect(organizationId))) {

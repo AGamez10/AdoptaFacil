@@ -654,4 +654,86 @@ describe('Custody online payments (Mercado Pago, cuenta de la organización)', (
     expect(charge.payments[0]).toMatchObject({ reference: '991002' });
     searchResults = [];
   });
+
+  it('run-final M2: staff cannot void a Mercado Pago payment, and cancelling a charge revokes its link', async () => {
+    const pending = await newCharge(80000);
+    const url = (await as(orgA).post(`/custody/charges/${pending}/payment-link`).expect(200)).body
+      .url as string;
+    const token = url.split('/').pop() as string;
+    const ref = (await checkout(token).expect(200)).body.reference as string;
+    orders.set('ORDM2', { token: orgAccess, body: order('ORDM2', ref, 80000) });
+    expect((await notifyOrder('ORDM2', ref).expect(200)).body.applied).toBe(true);
+    const paid = await chargeOf(pending);
+    expect(paid).toMatchObject({ status: 'paid', balanceCop: 0 });
+
+    // La anulación a mano de un pago de Mercado Pago se rechaza: se devuelve en MP.
+    const refused = await as(orgA)
+      .post(`/custody/payments/${paid.payments[0].id}/void`, { reason: 'Anulado por error' })
+      .expect(409);
+    expect(refused.body.message).toMatch(/Mercado Pago/);
+    expect(await chargeOf(pending)).toMatchObject({ status: 'paid', paidCop: 80000 });
+    const pub = await request(server).get(`/public/custody/pay/${token}`).expect(200);
+    expect(pub.body.state).toBe('paid');
+    const before = orderCalls.length;
+    await checkout(token).expect(409);
+    expect(orderCalls).toHaveLength(before);
+
+    // Un cobro sin pagos que se anula no deja un enlace público vivo.
+    const other = await newCharge(20000);
+    const otherUrl = (await as(orgA).post(`/custody/charges/${other}/payment-link`).expect(200))
+      .body.url as string;
+    const otherToken = otherUrl.split('/').pop() as string;
+    await as(orgA)
+      .post(`/custody/charges/${other}/cancel`, { reason: 'Cobro creado por error' })
+      .expect((res) => expect([200, 201]).toContain(res.status));
+    await request(server).get(`/public/custody/pay/${otherToken}`).expect(404);
+    expect(
+      await admin.custodyPaymentLink.count({ where: { chargeId: other, revokedAt: null } }),
+    ).toBe(0);
+  });
+
+  it('run-final A1: a suspended, draft or informal organization never opens a custody charge', async () => {
+    const pending = await newCharge(90000);
+    const url = (await as(orgA).post(`/custody/charges/${pending}/payment-link`).expect(200)).body
+      .url as string;
+    const token = url.split('/').pop() as string;
+    expect((await request(server).get(`/public/custody/pay/${token}`).expect(200)).body.state).toBe(
+      'open',
+    );
+
+    const blocked = async () => {
+      const pub = await request(server).get(`/public/custody/pay/${token}`).expect(200);
+      expect(pub.body.state).toBe('unavailable');
+      const before = orderCalls.length;
+      await checkout(token).expect(409);
+      expect(orderCalls).toHaveLength(before);
+    };
+    try {
+      // Suspendida por la plataforma: sus enlaces ya compartidos dejan de cobrar.
+      await admin.organization.update({
+        where: { id: orgA.orgId },
+        data: { status: 'suspended' },
+      });
+      await blocked();
+      // En borrador (nunca aprobada).
+      await admin.organization.update({ where: { id: orgA.orgId }, data: { status: 'draft' } });
+      await blocked();
+      // Aprobada pero informal: tampoco cobra, ni puede encender el pago en línea.
+      await approveTestOrganization(admin, orgA.orgId);
+      await formalizeTestOrganization(admin, orgA.orgId, 'informal');
+      await blocked();
+      const enable = await as(orgA)
+        .put('/custody/online-payments/settings', { enabled: true, acceptResponsibility: true })
+        .expect(409);
+      expect(enable.body.message).toMatch(/aprueba/);
+      const settings = await as(orgA).get('/custody/online-payments/settings').expect(200);
+      expect(settings.body.canCollect).toBe(false);
+    } finally {
+      await approveTestOrganization(admin, orgA.orgId);
+      await formalizeTestOrganization(admin, orgA.orgId);
+    }
+    expect((await request(server).get(`/public/custody/pay/${token}`).expect(200)).body.state).toBe(
+      'open',
+    );
+  });
 });

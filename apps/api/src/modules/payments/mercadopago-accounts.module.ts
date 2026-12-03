@@ -9,6 +9,7 @@ import {
 } from './mercadopago-token-crypto';
 import { MercadoPagoTokenRefreshProcessor } from './mercadopago-token-refresh.processor';
 import { MercadoPagoTokenRefreshScheduler } from './mercadopago-token-refresh.scheduler';
+import { OrganizationCollectionEligibilityService } from './organization-collection-eligibility.service';
 
 /**
  * ADR-PAG-003 — the organizations' Mercado Pago connections as a reusable
@@ -23,8 +24,13 @@ import { MercadoPagoTokenRefreshScheduler } from './mercadopago-token-refresh.sc
     MercadoPagoConnectionsService,
     MercadoPagoTokenRefreshScheduler,
     MercadoPagoTokenRefreshProcessor,
+    OrganizationCollectionEligibilityService,
     { provide: MERCADOPAGO_TOKENS_ENCRYPTION_KEY, useFactory: loadMercadoPagoTokensEncryptionKey },
   ],
-  exports: [MercadoPagoConnectionsService, MercadoPagoOAuthClient],
+  exports: [
+    MercadoPagoConnectionsService,
+    MercadoPagoOAuthClient,
+    OrganizationCollectionEligibilityService,
+  ],
 })
 export class MercadoPagoAccountsModule {}

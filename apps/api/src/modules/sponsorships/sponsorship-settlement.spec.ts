@@ -10,8 +10,10 @@ import type { Env } from '../../config/env.validation';
 import type { AuditService } from '../../core/audit/audit.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { MercadoPagoConnectionsService } from '../payments/mercadopago-connections.service';
+import type { OrganizationCollectionEligibilityService } from '../payments/organization-collection-eligibility.service';
 import {
   SPONSORSHIP_NO_COLLECTOR_MESSAGE,
+  SPONSORSHIP_ORG_NOT_COLLECTING_MESSAGE,
   SponsorshipCheckoutService,
 } from './sponsorship-checkout.service';
 import type { SponsorshipPaymentPollerService } from './sponsorship-payment-poller.service';
@@ -137,6 +139,10 @@ describe('SponsorshipSettlementService (aviso de Orders de un mes de apadrinamie
 
 describe('SponsorshipCheckoutService (PAY-001: cada mes a la cuenta de la organización)', () => {
   const config = (driver: string) => ({ get: () => driver }) as unknown as ConfigService<Env, true>;
+  const eligible = (may: boolean) =>
+    ({
+      mayCollect: jest.fn(async () => may),
+    }) as unknown as OrganizationCollectionEligibilityService;
   const input = {
     organizationId: ORG_ID,
     sponsorshipId: 's-1',
@@ -159,6 +165,7 @@ describe('SponsorshipCheckoutService (PAY-001: cada mes a la cuenta de la organi
     const service = new SponsorshipCheckoutService(
       { createCollection } as unknown as PaymentPort,
       config('mercadopago'),
+      eligible(true),
       connections,
     );
     await service.open(input);
@@ -180,11 +187,28 @@ describe('SponsorshipCheckoutService (PAY-001: cada mes a la cuenta de la organi
     const service = new SponsorshipCheckoutService(
       { createCollection } as unknown as PaymentPort,
       config('mercadopago'),
+      eligible(true),
       connections,
     );
     await expect(service.open(input)).rejects.toEqual(
       new ConflictException(SPONSORSHIP_NO_COLLECTOR_MESSAGE),
     );
+    expect(createCollection).not.toHaveBeenCalled();
+  });
+
+  it('refuses a draft, suspended or informal organization before touching Mercado Pago (run-final M1)', async () => {
+    const createCollection = jest.fn();
+    const resolveCollector = jest.fn(async () => COLLECTOR);
+    const service = new SponsorshipCheckoutService(
+      { createCollection } as unknown as PaymentPort,
+      config('mercadopago'),
+      eligible(false),
+      { resolveCollector } as unknown as MercadoPagoConnectionsService,
+    );
+    await expect(service.open(input)).rejects.toEqual(
+      new ConflictException(SPONSORSHIP_ORG_NOT_COLLECTING_MESSAGE),
+    );
+    expect(resolveCollector).not.toHaveBeenCalled();
     expect(createCollection).not.toHaveBeenCalled();
   });
 
@@ -195,6 +219,7 @@ describe('SponsorshipCheckoutService (PAY-001: cada mes a la cuenta de la organi
     const service = new SponsorshipCheckoutService(
       { createCollection } as unknown as PaymentPort,
       config('mercadopago'),
+      eligible(true),
       {
         resolveCollector: jest.fn(async () => COLLECTOR),
       } as unknown as MercadoPagoConnectionsService,
