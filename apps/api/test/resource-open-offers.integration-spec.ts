@@ -203,6 +203,48 @@ describe('Open offers (M09) + public shareable community (M11)', () => {
       .expect(400);
   });
 
+  it('run-final M4: an organization the platform has not approved cannot take part in the resource bank', async () => {
+    const res = await request(server)
+      .post('/auth/register/organization')
+      .send({
+        ...LEGAL_ORG,
+        organizationName: 'Org borrador M4',
+        displayName: 'Owner',
+        email: `res-m4-${randomUUID()}@test.local`,
+        password,
+      })
+      .expect(201);
+    orgIds.push(res.body.user.organizationId);
+    const draft = { token: res.body.tokens.accessToken, orgId: res.body.user.organizationId };
+
+    // Tomar el ofrecimiento abierto de una persona: rechazado y sin efectos.
+    await request(server)
+      .post(`/resources/open-offers/${openId}/claim`)
+      .set('Authorization', `Bearer ${draft.token}`)
+      .send({ needTitle: 'Cobijas' })
+      .expect(403);
+    expect((await admin.resourceOpenOffer.findUnique({ where: { id: openId } }))?.status).toBe(
+      'open',
+    );
+    // Aunque la capa de servicio se saltara, la función SQL tampoco lo permite.
+    const direct = await admin.$queryRaw<unknown[]>`
+      SELECT * FROM claim_resource_open_offer(${openId}::uuid, ${draft.orgId}::uuid, NULL::uuid, 'x'::text)`;
+    expect(direct).toHaveLength(0);
+
+    // Recibir ofertas de personas en una necesidad propia: tampoco.
+    const need = await request(server)
+      .post('/resources/needs')
+      .set('Authorization', `Bearer ${draft.token}`)
+      .send({ title: 'Alimento', category: 'food', quantityNeeded: 5, unit: 'kg' })
+      .expect(201);
+    await request(server)
+      .post('/resources/offers')
+      .set('Authorization', `Bearer ${donor.token}`)
+      .send({ needId: need.body.id, quantityOffered: 2 })
+      .expect(400);
+    expect(await admin.resourceOffer.count({ where: { needId: need.body.id } })).toBe(0);
+  });
+
   it('claims it publishing a new need: accepted offer + scheduled delivery, shown in "Mis ofertas"', async () => {
     const res = await request(server)
       .post(`/resources/open-offers/${openId}/claim`)
