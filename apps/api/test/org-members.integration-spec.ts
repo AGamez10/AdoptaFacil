@@ -307,4 +307,49 @@ describe('Org team members (Miembros)', () => {
     const full = await changeRole(fresh, a.userId, Role.Operator).expect(403);
     expect(full.body).toMatchObject({ code: 'PLAN_REQUIRED', limit: 'members' });
   });
+
+  it('run-final B11: concurrent restores never exceed the members limit', async () => {
+    const fresh = await registerOrg('Refugio Carrera Puestos');
+    const a = await memberOf(fresh.orgId, Role.Operator);
+    const b = await memberOf(fresh.orgId, Role.Operator);
+    await remove(fresh, a.userId).expect(204);
+    await remove(fresh, b.userId).expect(204);
+    await memberOf(fresh.orgId, Role.Volunteer);
+    // Gratis: 3 puestos; dueña + 1 = 2 ocupados, queda UNO libre.
+    setEnforced(true);
+    setPromoEnd(new Date(Date.now() - 86_400_000));
+    try {
+      const results = await Promise.all([
+        changeRole(fresh, a.userId, Role.Operator),
+        changeRole(fresh, b.userId, Role.Operator),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([204, 403]);
+      expect((await list(fresh).expect(200)).body.seats).toMatchObject({ used: 3, limit: 3 });
+    } finally {
+      setEnforced(false);
+    }
+  });
+
+  it('run-final B12: a team member with a real role cannot be designated signer (keeps the seat count)', async () => {
+    const adminMember = await memberOf(owner.orgId, Role.Administrator, 'Ana Admin');
+    const adminEmail = (await admin.user.findUniqueOrThrow({ where: { id: adminMember.userId } }))
+      .email;
+    const before = (await list(owner).expect(200)).body.seats.used as number;
+    await request(server)
+      .post('/org/signers')
+      .set(auth(owner))
+      .send({
+        email: adminEmail,
+        fullName: 'Ana Admin',
+        role: 'fiscal_reviewer',
+        statutoryDeclaration: true,
+      })
+      .expect(409);
+    expect(
+      await admin.orgSignerDesignation.count({
+        where: { organizationId: owner.orgId, userId: adminMember.userId },
+      }),
+    ).toBe(0);
+    expect((await list(owner).expect(200)).body.seats.used).toBe(before);
+  });
 });

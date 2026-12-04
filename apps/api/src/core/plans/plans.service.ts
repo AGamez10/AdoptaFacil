@@ -6,7 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { OrganizationSubscription as SubscriptionRow, Prisma } from '@prisma/client';
+import { Prisma, type OrganizationSubscription as SubscriptionRow } from '@prisma/client';
 import {
   BRANDED_EMAIL_MONTHLY_LIMIT,
   PLAN_CATALOG,
@@ -20,6 +20,7 @@ import {
   minimumPlanForLimit,
   planIncludes,
   resolveEffectivePlan,
+  Role,
   type AssignOrganizationPlanInput,
   type BillingProvider,
   type OrganizationPlanView,
@@ -310,20 +311,40 @@ export class PlansService {
    *  limit counts the same thing when invitations are accepted). */
   /** Personas del equipo que ocupan puesto: con algún cargo y sin designación
    *  vigente de firmante (el contador y el revisor fiscal no ocupan puesto). */
+  /**
+   * Auditoría run-final B11: serializes every write that takes a seat in this
+   * organization (restore a member, assign a first role, invite, accept an
+   * invitation). Without it, concurrent requests all saw the same count and
+   * all passed the plan limit. Call it in the write transaction, right before
+   * `countMembers`; it is released when the transaction ends.
+   */
+  async lockSeats(tx: Prisma.TransactionClient, organizationId: string): Promise<void> {
+    await tx.$executeRaw(
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`plan-seats:${organizationId}`}))`,
+    );
+  }
+
   async countMembers(tx: Prisma.TransactionClient, organizationId: string): Promise<number> {
     const signers = await tx.orgSignerDesignation.findMany({
       where: { organizationId, revokedAt: null },
       select: { userId: true },
     });
     const rows = await tx.userRole.findMany({
-      where: {
-        organizationId,
-        ...(signers.length ? { userId: { notIn: signers.map((s) => s.userId) } } : {}),
-      },
-      distinct: ['userId'],
-      select: { userId: true },
+      where: { organizationId },
+      select: { userId: true, role: true },
     });
-    return rows.length;
+    // A designated signer does not take a seat ONLY while their access is the
+    // read-only one a signer gets (run-final B12): a signer who also holds a
+    // real team role still counts.
+    const designated = new Set(signers.map((s) => s.userId));
+    const byUser = new Map<string, string[]>();
+    for (const r of rows) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r.role]);
+    let count = 0;
+    for (const [userId, roles] of byUser) {
+      const signerOnly = designated.has(userId) && roles.every((r) => r === Role.ReadOnlyAuditor);
+      if (!signerOnly) count += 1;
+    }
+    return count;
   }
 
   private async assertOrganizationExists(organizationId: string): Promise<void> {

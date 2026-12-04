@@ -178,6 +178,18 @@ export class SignersService {
             'El representante legal no puede ser también contador o revisor fiscal.',
           );
         }
+        // Auditoría run-final B12: un firmante entra solo con acceso de
+        // lectura (igual que por invitación) y por eso no ocupa puesto. A quien
+        // ya tiene otro cargo en el equipo no se le vincula como firmante.
+        const held = await tx.userRole.findMany({
+          where: { organizationId, userId: user.id },
+          select: { role: true },
+        });
+        if (held.some((r) => r.role !== Role.ReadOnlyAuditor)) {
+          throw new ConflictException(
+            'Esa persona ya hace parte del equipo con otro cargo; retírala de ese cargo antes de vincularla como firmante.',
+          );
+        }
         const otherSeat = await tx.orgSignerDesignation.findFirst({
           where: { organizationId, userId: user.id, revokedAt: null, role: { not: input.role } },
         });

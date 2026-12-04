@@ -499,6 +499,7 @@ describe('Accounting: ledger, reconciliation, close and reviewer package', () =>
 
   let signToken = '';
   let reportCode = '';
+  let reportId = '';
 
   it('paid plan: linking the reviewer sends a welcome email, no account', async () => {
     await onPlan('crece');
@@ -561,6 +562,7 @@ describe('Accounting: ledger, reconciliation, close and reviewer package', () =>
     expect(res.body.close.entriesHash).toMatch(/^[0-9a-f]{64}$/);
     expect(res.body.report).toMatchObject({ status: 'pending_signatures' });
     reportCode = res.body.report.code;
+    reportId = res.body.report.id;
     signToken = lastLink(reviewerEmail, /\/firmar#token=([A-Za-z0-9_%-]+)/);
     const mail = notifications.sent.filter((m) => m.to === reviewerEmail).at(-1);
     expect(mail?.body).toContain('libro auxiliar de donaciones del mes');
@@ -596,6 +598,19 @@ describe('Accounting: ledger, reconciliation, close and reviewer package', () =>
         owner.orgId,
       ),
     ).rejects.toThrow(/solo inserción/);
+  });
+
+  it('run-final B13: without the plan, the signature link no longer yields the package nor gets re-sent', async () => {
+    await onPlan('free');
+    await request(server)
+      .post('/public/accounting/signature-package')
+      .send({ token: signToken, format: 'csv' })
+      .expect(400);
+    await request(server)
+      .post(`/org/reports/${reportId}/signature-requests`)
+      .set(auth(owner))
+      .expect(403);
+    await onPlan('crece');
   });
 
   it('the reviewer downloads the month package, signs for the first time without an account, and the ledger is issued', async () => {

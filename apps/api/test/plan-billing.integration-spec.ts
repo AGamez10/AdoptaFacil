@@ -531,6 +531,65 @@ describe('Plan billing with Mercado Pago (checkout, renewal, failed charge, upgr
     });
   });
 
+  it('run-final B1: un cobro reembolsado o contracargado quita el periodo que pagó, una vez y auditado', async () => {
+    const org = await registerOrg('Refugio Contracargo');
+    const id = await checkoutAndAuthorize(org, 'crece');
+    const paid = [...fake.charges.values()].find((c) => c.preapprovalId === id)!;
+    expect((await planOf(org)).effectivePlan).toBe('crece');
+
+    // Reembolso: vuelve a pago vencido, con el periodo hasta la fecha del cobro.
+    fake.charges.set(paid.id, { ...paid, paymentStatus: 'refunded' });
+    await notify('subscription_authorized_payment', paid.id).expect(200);
+    await notify('subscription_authorized_payment', paid.id).expect(200);
+    const refunded = await row(org.orgId);
+    expect(refunded?.status).toBe('past_due');
+    expect(refunded?.currentPeriodEnd?.getTime()).toBe(paid.chargedAt!.getTime());
+    const audits = await admin.auditLog.findMany({
+      where: { organizationId: org.orgId, action: 'organization.plan_payment_reversed' },
+    });
+    expect(audits).toHaveLength(1);
+
+    // Contracargo de otro cobro: se cancela, también en Mercado Pago, sin días de gracia.
+    const second = `ch${randomUUID().slice(0, 8)}`;
+    fake.charges.set(second, {
+      ...paid,
+      id: second,
+      paymentStatus: 'approved',
+      chargedAt: new Date(),
+    });
+    await notify('subscription_authorized_payment', second).expect(200);
+    expect((await row(org.orgId))?.status).toBe('active');
+    fake.charges.set(second, { ...fake.charges.get(second)!, paymentStatus: 'charged_back' });
+    await notify('subscription_authorized_payment', second).expect(200);
+    expect((await row(org.orgId))?.status).toBe('canceled');
+    expect(fake.cancelled).toContain(id);
+    expect((await planOf(org)).effectivePlan).toBe('free');
+  });
+
+  it('run-final B2: un cobro reentregado después de cancelar no reactiva el plan (queda para revisión)', async () => {
+    const org = await registerOrg('Refugio Reentrega');
+    const id = await checkoutAndAuthorize(org, 'pro');
+    const paid = [...fake.charges.values()].find((c) => c.preapprovalId === id)!;
+    await request(server).post('/org/plan/cancel').set(auth(org.token)).expect(200);
+    const before = await row(org.orgId);
+    expect(before?.status).toBe('canceled');
+
+    // Mercado Pago reentrega (o entrega tarde) el cobro ya aplicado.
+    await notify('subscription_authorized_payment', paid.id).expect(200);
+    const after = await row(org.orgId);
+    expect(after?.status).toBe('canceled');
+    expect(after?.currentPeriodEnd?.getTime()).toBe(before?.currentPeriodEnd?.getTime());
+    expect(
+      await admin.auditLog.count({
+        where: { organizationId: org.orgId, action: 'organization.plan_stale_charge' },
+      }),
+    ).toBe(1);
+
+    // Contratar de nuevo, con una suscripción nueva, sí activa el plan.
+    await checkoutAndAuthorize(org, 'crece');
+    expect(await row(org.orgId)).toMatchObject({ plan: 'crece', status: 'active' });
+  });
+
   describe('avisos por correo', () => {
     const subscribe = (
       orgId: string,

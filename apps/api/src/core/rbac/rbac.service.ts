@@ -84,6 +84,7 @@ export class RbacService {
           select: { userId: true },
         });
         if (!alreadyMember) {
+          await this.plans.lockSeats(tx, organizationId);
           const members = await this.plans.countMembers(tx, organizationId);
           await this.plans.assertWithinLimit(organizationId, 'members', members + 1, plan);
         }

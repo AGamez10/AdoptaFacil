@@ -178,6 +178,7 @@ export class MembersService {
       }
       // Devolverle un cargo a alguien retirado lo vuelve a sumar al equipo.
       if (plan && current.length === 0) {
+        await this.plans.lockSeats(tx, organizationId);
         const members = await this.plans.countMembers(tx, organizationId);
         await this.plans.assertWithinLimit(organizationId, 'members', members + 1, plan);
       }
