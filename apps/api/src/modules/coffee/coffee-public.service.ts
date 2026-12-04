@@ -368,10 +368,16 @@ export class CoffeePublicService {
     );
 
     const payment = await this.checkout.getPayment(dataId as string);
-    if (payment.liveMode !== null && payment.liveMode === this.checkout.isTest()) {
+    // run-final V1: igual que las donaciones (normalizeReadBack), el pago debe
+    // decir en qué modo se hizo y haberlo cobrado la cuenta de AdoptaFácil.
+    if (payment.liveMode === null || payment.liveMode === this.checkout.isTest()) {
       throw new Error(
-        'Coffee webhook rejected: payment live_mode does not match MERCADOPAGO_TEST.',
+        'Coffee webhook rejected: payment live_mode is missing or does not match MERCADOPAGO_TEST.',
       );
+    }
+    if (payment.collectorId !== (await this.checkout.platformUserId())) {
+      this.logger.warn(`coffee payment ${payment.id} was not collected by the platform account`);
+      return { applied: false };
     }
     const reference = payment.externalReference;
     if (!reference || !COFFEE_ORDER_REFERENCE_PATTERN.test(reference)) return { applied: false };

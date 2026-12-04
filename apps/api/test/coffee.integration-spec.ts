@@ -22,6 +22,8 @@ import { CapturingNotificationPort } from './support/signers';
 const WEBHOOK_SECRET = 'coffee-webhook-secret-test';
 
 /** Mercado Pago with AdoptaFácil's account, simulated: zero network. */
+const PLATFORM_MP_USER = '700100200';
+
 class FakeCoffeeCheckout {
   readonly preferences: Array<{ reference: string; quantity: number; expiresAt: Date }> = [];
   readonly payments = new Map<string, CoffeePaymentReadBack>();
@@ -37,6 +39,9 @@ class FakeCoffeeCheckout {
       id: `pref-${input.reference}`,
       checkoutUrl: `https://www.mercadopago.com.co/checkout/v1/redirect?pref_id=${input.reference}`,
     };
+  }
+  async platformUserId(): Promise<string> {
+    return PLATFORM_MP_USER;
   }
   async getPayment(id: string): Promise<CoffeePaymentReadBack> {
     const payment = this.payments.get(id);
@@ -109,7 +114,12 @@ describe('Café: lotes con QR, checkout con stock y aporte a la campaña elegida
     reference: string,
     status: string,
     amount: number,
-    opts: { badSignature?: boolean; paymentId?: string; refundedAmount?: number } = {},
+    opts: {
+      badSignature?: boolean;
+      paymentId?: string;
+      refundedAmount?: number;
+      collectorId?: string;
+    } = {},
   ) {
     const id = opts.paymentId ?? String(paymentSeq++);
     mp.payments.set(id, {
@@ -119,6 +129,7 @@ describe('Café: lotes con QR, checkout con stock y aporte a la campaña elegida
       amount,
       currency: 'COP',
       liveMode: true,
+      collectorId: opts.collectorId ?? PLATFORM_MP_USER,
       ...(opts.refundedAmount ? { refundedAmount: opts.refundedAmount } : {}),
     });
     const ts = String(Math.floor(realNow() / 1000));
@@ -414,6 +425,15 @@ describe('Café: lotes con QR, checkout con stock y aporte a la campaña elegida
 
   it('el pago aprobado confirma el pedido una sola vez y manda el comprobante', async () => {
     await notifyPayment(firstReference, 'approved', 55_998, { badSignature: true }).expect(403);
+    // run-final V1: un pago con la referencia y el monto del pedido, pero cobrado
+    // por otra cuenta, no confirma nada.
+    const foreign = await notifyPayment(firstReference, 'approved', 55_998, {
+      collectorId: '123456789',
+    }).expect(200);
+    expect(foreign.body).toEqual({ applied: false });
+    expect(
+      (await admin.coffeeOrder.findUniqueOrThrow({ where: { reference: firstReference } })).status,
+    ).toBe('pending');
     const res = await notifyPayment(firstReference, 'approved', 55_998).expect(200);
     expect(res.body).toEqual({ applied: true });
     const again = await notifyPayment(firstReference, 'approved', 55_998).expect(200);
@@ -464,6 +484,7 @@ describe('Café: lotes con QR, checkout con stock y aporte a la campaña elegida
       amount: 55_998,
       currency: 'COP',
       liveMode: true,
+      collectorId: PLATFORM_MP_USER,
     });
   });
 

@@ -16,6 +16,8 @@ export interface CoffeePaymentReadBack {
   amount: number;
   currency: string | null;
   liveMode: boolean | null;
+  /** Cuenta de Mercado Pago que cobró (`collector_id`). */
+  collectorId: string | null;
   /** Total devuelto (COP) de un pago que sigue aprobado: reembolso parcial. */
   refundedAmount?: number;
 }
@@ -147,8 +149,37 @@ export class CoffeeCheckoutClient {
     return { id: str(pref?.id) as string, checkoutUrl: link as string };
   }
 
-  /** Read a payment back with AdoptaFácil's token (a payment of another
-   *  account is not readable with it). */
+  private platformUser: Promise<string> | null = null;
+
+  /**
+   * Id de la cuenta de Mercado Pago de AdoptaFácil (dueña del token), leído una
+   * vez de `GET /users/me`. Un pago de café solo cuenta si lo cobró esta cuenta
+   * (run-final V1): no se depende de que Mercado Pago niegue leer pagos ajenos.
+   */
+  platformUserId(): Promise<string> {
+    this.platformUser ??= this.readPlatformUserId().catch((error: unknown) => {
+      this.platformUser = null;
+      throw error;
+    });
+    return this.platformUser;
+  }
+
+  private async readPlatformUserId(): Promise<string> {
+    const response = await this.fetchFn(`${this.baseUrl}/users/me`, {
+      headers: this.headers(),
+      signal: mercadoPagoTimeoutSignal(),
+    });
+    if (!response.ok) {
+      throw new Error(`Mercado Pago users/me failed (${response.status})`);
+    }
+    const me = ((await response.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    const id = idOf(me.id);
+    if (!id) throw new Error('Mercado Pago users/me returned no account id');
+    return id;
+  }
+
+  /** Read a payment back with AdoptaFácil's token. Who collected it is checked
+   *  by the caller against {@link platformUserId}. */
   async getPayment(id: string): Promise<CoffeePaymentReadBack> {
     if (!MERCADOPAGO_RESOURCE_ID_PATTERN.test(id)) {
       throw new Error('Mercado Pago payment id has an invalid format');
@@ -168,7 +199,16 @@ export class CoffeeCheckoutClient {
       amount: integer(b.transaction_amount),
       currency: str(b.currency_id),
       liveMode: typeof b.live_mode === 'boolean' ? b.live_mode : null,
+      collectorId:
+        idOf(b.collector_id) ?? idOf((b.collector as Record<string, unknown> | null)?.id),
       refundedAmount: refundedTotalOf(b.transaction_amount_refunded, b.refunds),
     };
   }
+}
+
+/** Id numérico de Mercado Pago (llega como número o como texto). */
+function idOf(value: unknown): string | null {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return String(value);
+  if (typeof value === 'string' && /^\d{1,20}$/.test(value)) return value;
+  return null;
 }

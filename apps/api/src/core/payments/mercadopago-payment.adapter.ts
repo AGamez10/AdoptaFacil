@@ -737,6 +737,36 @@ export class MercadoPagoPaymentAdapter implements PaymentPort {
   }
 
   /**
+   * Re-read ONE payment of an organization by its `/v1/payments` id, with the
+   * org's own token and the same trust checks as a notification. Used before
+   * trusting a stored "approved" row (run-final V2): the same money may be
+   * stored twice, under the order's payment id and under the classic id.
+   */
+  async readOrganizationPayment(
+    collector: MercadoPagoCollectorCredentials,
+    paymentId: string,
+  ): Promise<NormalizedWebhookEvent> {
+    if (!collector?.accessToken || !collector.userId) {
+      throw new Error(NO_CUSTODY_ERROR);
+    }
+    if (!MERCADOPAGO_RESOURCE_ID_PATTERN.test(paymentId)) {
+      throw new Error('Mercado Pago payment id has an invalid format');
+    }
+    const response = await this.fetchFn(
+      `${this.baseUrl}/v1/payments/${encodeURIComponent(paymentId)}`,
+      {
+        headers: { Authorization: `Bearer ${collector.accessToken}`, Accept: 'application/json' },
+        signal: mercadoPagoTimeoutSignal(),
+      },
+    );
+    if (!response.ok) {
+      throw new Error(`Mercado Pago payment read-back failed (${response.status})`);
+    }
+    const payment = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    return this.normalizeReadBack(payment, collector.userId, paymentId);
+  }
+
+  /**
    * Monthly reconciliation (sección 2A): re-read, with the ORG's own token,
    * every payment of its account created in [from, to) and keep only the ones
    * AdoptaFácil originated (`external_reference` with our `af-` prefix).
