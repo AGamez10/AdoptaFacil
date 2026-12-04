@@ -25,6 +25,8 @@ interface TxMock {
   authCredential: { create: jest.Mock; update: jest.Mock };
   pushSubscription: { deleteMany: jest.Mock };
   passwordResetToken: { updateMany: jest.Mock };
+  organizationInvitation: { updateMany: jest.Mock };
+  organizationMercadoPagoConnection: { deleteMany: jest.Mock };
 }
 
 function makeTx(profile: unknown = null): TxMock {
@@ -40,6 +42,8 @@ function makeTx(profile: unknown = null): TxMock {
     },
     pushSubscription: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
     passwordResetToken: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    organizationInvitation: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    organizationMercadoPagoConnection: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
   };
 }
 

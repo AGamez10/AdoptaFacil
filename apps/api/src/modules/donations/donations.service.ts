@@ -718,6 +718,41 @@ export class DonationsService {
    * the reversal is AUDITED on the org's log so reconciliation and the org
    * see it. Idempotent per gateway event (audit carries the dedup key).
    */
+  /**
+   * Run-final V2: a stored "approved" row is not proof the money is still
+   * there. Mercado Pago may list one Orders payment under a second id (the
+   * classic /v1/payments id), so the same money can be stored twice and the
+   * stale twin would hide the real refund. Each sibling is read back NOW with
+   * the organization's token: only what Mercado Pago still reports approved
+   * counts, and the ledger row is refreshed. A sibling that cannot be read
+   * (e.g. an order payment id) keeps counting, as before.
+   */
+  private async siblingsStillApproved(organizationId: string, ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const adapter = this.payment as PaymentPort & {
+      readOrganizationPayment?: (
+        collector: MercadoPagoCollectorCredentials,
+        paymentId: string,
+      ) => Promise<NormalizedWebhookEvent>;
+    };
+    const collector =
+      typeof adapter.readOrganizationPayment === 'function'
+        ? await this.resolveMercadoPagoCollector(organizationId).catch(() => null)
+        : null;
+    if (!collector || !adapter.readOrganizationPayment) return ids.length;
+    let approved = 0;
+    for (const id of ids) {
+      try {
+        const fresh = await adapter.readOrganizationPayment(collector, id);
+        await this.recordMercadoPagoPayment(organizationId, fresh);
+        if (fresh.mercadopagoPayment?.status === 'approved') approved++;
+      } catch {
+        approved++;
+      }
+    }
+    return approved;
+  }
+
   private async recordGatewayReversal(event: NormalizedWebhookEvent): Promise<void> {
     const rows = await this.prisma.$queryRaw<DonationRow[]>(Prisma.sql`
       SELECT * FROM donation_by_collection_id(${event.collectionId})
@@ -731,8 +766,8 @@ export class DonationsService {
     if (donation.status !== 'approved') return;
     const reversedPaymentId = event.mercadopagoPayment?.paymentId;
     if (reversedPaymentId) {
-      const stillPaid = await this.prisma.withOrgContext(donation.organization_id, (tx) =>
-        tx.mercadoPagoPayment.count({
+      const siblings = await this.prisma.withOrgContext(donation.organization_id, (tx) =>
+        tx.mercadoPagoPayment.findMany({
           where: {
             organizationId: donation.organization_id,
             externalReference: event.collectionId,
@@ -742,7 +777,12 @@ export class DonationsService {
             // payment for another amount never settled it).
             transactionAmount: new Prisma.Decimal(donation.amount_charged),
           },
+          select: { mpPaymentId: true },
         }),
+      );
+      const stillPaid = await this.siblingsStillApproved(
+        donation.organization_id,
+        siblings.map((row) => row.mpPaymentId),
       );
       if (stillPaid > 0) {
         this.logger.warn(

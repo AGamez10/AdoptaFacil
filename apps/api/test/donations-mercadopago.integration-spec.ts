@@ -690,6 +690,62 @@ describe('Donations with Mercado Pago (OAuth of the organization, no split)', ()
     expect(await admin.donationReversal.count({ where: { donationId: id } })).toBe(1);
   });
 
+  it('run-final V2: a stale twin of the same payment never hides the refund of an Orders donation', async () => {
+    const res = await donate(`mp-v2-${randomUUID()}`).expect(201);
+    const ref = res.body.collectionId as string;
+    const id = res.body.id as string;
+    const charged = res.body.amountCharged as number;
+    const order = (status: string) => ({
+      id: 'ORDV2001',
+      status,
+      status_detail: status === 'processed' ? 'accredited' : status,
+      external_reference: ref,
+      total_amount: charged.toFixed(2),
+      total_paid_amount: charged.toFixed(2),
+      transactions: {
+        payments: [{ id: 'PAYV2001', amount: charged.toFixed(2), status: 'processed' }],
+      },
+    });
+    orders.set('ORDV2001', { token: orgAccess, body: order('processed') });
+    expect((await notifyOrder('ORDV2001', { reference: ref }).expect(200)).body).toMatchObject({
+      applied: true,
+      status: 'approved',
+    });
+    // A reconciliation pass stored the SAME money again under its classic id…
+    await admin.mercadoPagoPayment.create({
+      data: {
+        organizationId: orgId,
+        mpPaymentId: '920001',
+        collectorId: mpUserId,
+        externalReference: ref,
+        donationId: id,
+        status: 'approved',
+        currency: 'COP',
+        transactionAmount: charged,
+      },
+    });
+    // …and Mercado Pago, asked now, says that payment was charged back.
+    payments.set('920001', {
+      token: orgAccess,
+      body: {
+        id: 920001,
+        status: 'charged_back',
+        collector_id: Number(mpUserId),
+        external_reference: ref,
+        transaction_amount: charged,
+        currency_id: 'COP',
+        live_mode: true,
+      },
+    });
+    orders.set('ORDV2001', { token: orgAccess, body: order('charged_back') });
+    await notifyOrder('ORDV2001', { reference: ref }).expect(200);
+    expect(await admin.donationReversal.count({ where: { donationId: id } })).toBe(1);
+    const twin = await admin.mercadoPagoPayment.findUniqueOrThrow({
+      where: { organizationId_mpPaymentId: { organizationId: orgId, mpPaymentId: '920001' } },
+    });
+    expect(twin.status).toBe('charged_back');
+  });
+
   it('run-final M3: a partial refund stops counting toward the campaign and annuls the certificate', async () => {
     const campaign = await request(server)
       .post('/campaigns')

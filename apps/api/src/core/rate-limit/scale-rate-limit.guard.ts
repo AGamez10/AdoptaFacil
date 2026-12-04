@@ -26,6 +26,8 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export function isPublicReadPath(path: string): boolean {
   // Auditoría run-4 F3: misma normalización que Express (mayúsculas, barra final).
   const p = normalizeRoutePath(path);
+  // Run-final V4: la consulta de Caddy (una sola IP) tiene su tope por dominio.
+  if (p === '/public/portal-domains/ask') return false;
   return p.startsWith('/public/') || p === '/storage/public';
 }
 

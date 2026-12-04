@@ -23,6 +23,7 @@ import { JwtAuthGuard } from '../../core/auth/jwt-auth.guard';
 import { ZodValidationPipe } from '../../core/auth/zod-validation.pipe';
 import { Roles } from '../../core/rbac/roles.decorator';
 import { RolesGuard } from '../../core/rbac/roles.guard';
+import { PortalDomainAskThrottlerGuard } from './portal-domain-ask.guard';
 import { PortalDomainService } from './portal-domain.service';
 import {
   portalDomainAskQuerySchema,
@@ -76,12 +77,12 @@ export class OrgPortalDomainController {
  * hace emitir certificados para dominios ajenos.
  */
 @Controller('public/portal-domains')
-@UseGuards(ThrottlerGuard)
-@Throttle({ default: { limit: 120, ttl: 60_000 } })
 export class PublicPortalDomainController {
   constructor(private readonly domains: PortalDomainService) {}
 
   @Get('resolve')
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   async resolve(
     @Query(new ZodValidationPipe(portalDomainResolveQuerySchema)) query: { host: string },
   ): Promise<PortalDomainLookup> {
@@ -90,7 +91,15 @@ export class PublicPortalDomainController {
     return { slug };
   }
 
+  /**
+   * Run-final V4: solo la consulta Caddy (desde su contenedor; Caddy no deja
+   * entrar esta ruta desde Internet). Un tope por IP sería UNO para todos los
+   * dominios y cualquiera lo agotaría con nombres al azar en el TLS: el tope es
+   * por dominio y la ruta queda fuera de los presupuestos por IP.
+   */
   @Get('ask')
+  @UseGuards(PortalDomainAskThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async ask(
     @Query(new ZodValidationPipe(portalDomainAskQuerySchema)) query: { domain: string },
   ): Promise<{ ok: true }> {
