@@ -169,10 +169,7 @@ describe('routing — public vs protected', () => {
     const user = userEvent.setup();
     render(
       <AppProviders session={{ initialStatus: 'unauthenticated' }}>
-        <MemoryRouter
-          initialEntries={[REQUEST_URL]}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
+        <MemoryRouter initialEntries={[REQUEST_URL]}>
           <AppRoutes />
         </MemoryRouter>
       </AppProviders>,
@@ -203,10 +200,7 @@ describe('routing — public vs protected', () => {
     // Start unauthenticated, deep-link to a protected route → bounced to /login.
     render(
       <AppProviders session={{ initialStatus: 'unauthenticated' }}>
-        <MemoryRouter
-          initialEntries={['/adopciones']}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
+        <MemoryRouter initialEntries={['/adopciones']}>
           <AppRoutes />
         </MemoryRouter>
       </AppProviders>,

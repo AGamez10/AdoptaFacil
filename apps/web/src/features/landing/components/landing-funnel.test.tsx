@@ -8,8 +8,6 @@ import { COFFEE_TEASER_DELAY_MS, COFFEE_TEASER_VISIBLE_MS, CoffeeTeaser } from '
 import { ImpactSection } from './landing-sections';
 import { CoffeeSection } from './landing-showcase';
 
-const router = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
-
 function animal(i: number, orgId: string): PublicAnimalSummary {
   return {
     id: `a-${i}`,
@@ -87,7 +85,7 @@ describe('Rescatistas de todo el país', () => {
     stubFetch({ '/public/network': NETWORK });
     // La primera página del catálogo trae solo 2 de 136 animales.
     render(
-      <MemoryRouter future={router}>
+      <MemoryRouter>
         <ImpactSection snapshot={snapshot([animal(1, 'x'), animal(2, 'x')], 136)} />
       </MemoryRouter>,
     );
@@ -112,7 +110,7 @@ describe('Rescatistas de todo el país', () => {
   it('sin la red completa no inventa cuántos animales tiene cada organización', async () => {
     stubFetch({});
     render(
-      <MemoryRouter future={router}>
+      <MemoryRouter>
         <ImpactSection snapshot={snapshot([animal(1, 'x'), animal(2, 'y')], 136)} />
       </MemoryRouter>,
     );
@@ -129,7 +127,7 @@ describe('Rescatistas de todo el país', () => {
 describe('Café en la landing', () => {
   it('lleva a comprar en la tienda en línea (/cafe) y deja las campañas como opción', () => {
     render(
-      <MemoryRouter future={router}>
+      <MemoryRouter>
         <CoffeeSection />
       </MemoryRouter>,
     );
@@ -148,7 +146,7 @@ describe('Aviso del café al entrar', () => {
 
   const renderTeaser = () =>
     render(
-      <MemoryRouter future={router}>
+      <MemoryRouter>
         <CoffeeTeaser />
       </MemoryRouter>,
     );

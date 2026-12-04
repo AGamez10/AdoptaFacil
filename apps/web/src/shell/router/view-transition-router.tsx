@@ -1,12 +1,12 @@
 import { startTransition, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Router, type FutureConfig } from 'react-router-dom';
 import {
-  Action,
-  createBrowserHistory,
-  type BrowserHistory,
+  NavigationType as Action,
+  Router,
+  UNSAFE_createBrowserHistory as createBrowserHistory,
   type Location,
-} from '@remix-run/router';
+} from 'react-router-dom';
 
+type BrowserHistory = ReturnType<typeof createBrowserHistory>;
 type Update = Parameters<Parameters<BrowserHistory['listen']>[0]>[0];
 
 /**
@@ -21,8 +21,8 @@ type Update = Parameters<Parameters<BrowserHistory['listen']>[0]>[0];
  *   cambian los filtros (`?…`/`#…`) o cuando el navegador ya animó el gesto de
  *   volver (Safari en iPhone), la pantalla cambia al instante como siempre.
  *
- * La pantalla nueva se pinta con `startTransition` (igual que el
- * `v7_startTransition` que ya usábamos). Si tarda (su archivo aún no llega),
+ * La pantalla nueva se pinta con `startTransition` (igual que hace
+ * React Router 7 con su propio enrutador). Si tarda (su archivo aún no llega),
  * la animación no espera más de `MAX_WAIT_MS`: nunca congela la página.
  */
 export const MAX_WAIT_MS = 300;
@@ -73,10 +73,9 @@ export function transitionDirection(
 
 export interface ViewTransitionRouterProps {
   children?: ReactNode;
-  future?: Partial<FutureConfig>;
 }
 
-export function ViewTransitionRouter({ children, future }: ViewTransitionRouterProps) {
+export function ViewTransitionRouter({ children }: ViewTransitionRouterProps) {
   const historyRef = useRef<BrowserHistory | null>(null);
   historyRef.current ??= createBrowserHistory({ v5Compat: true });
   const history = historyRef.current;
@@ -159,12 +158,7 @@ export function ViewTransitionRouter({ children, future }: ViewTransitionRouterP
   }, [state]);
 
   return (
-    <Router
-      location={state.location}
-      navigationType={state.action}
-      navigator={history}
-      future={future}
-    >
+    <Router location={state.location} navigationType={state.action} navigator={history}>
       {children}
     </Router>
   );

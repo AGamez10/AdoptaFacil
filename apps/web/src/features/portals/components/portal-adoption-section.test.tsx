@@ -35,7 +35,7 @@ function stubAnimals(body: unknown) {
 
 function renderSection() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <PortalAdoptionSection slug="patitas" />
     </MemoryRouter>,
   );

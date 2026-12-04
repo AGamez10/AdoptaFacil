@@ -38,7 +38,7 @@ function stubProducts(body: unknown) {
 
 function renderSection() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <PortalProductsSection organizationId="org-1" />
     </MemoryRouter>,
   );

@@ -36,10 +36,7 @@ function stub(body: unknown, status = 200) {
 
 function renderDetail(path = '/marketplace/p1') {
   return render(
-    <MemoryRouter
-      initialEntries={[path]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/marketplace/:id" element={<PublicProductDetailPage />} />
       </Routes>

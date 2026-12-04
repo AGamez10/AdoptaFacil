@@ -38,7 +38,7 @@ function stubCampaigns(body: unknown) {
 
 function renderSection() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <PortalCampaignsSection slug="patitas" />
     </MemoryRouter>,
   );

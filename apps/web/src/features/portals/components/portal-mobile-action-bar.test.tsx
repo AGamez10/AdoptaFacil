@@ -5,7 +5,7 @@ import { PortalMobileActionBar } from './portal-mobile-action-bar';
 
 function renderBar(props: Parameters<typeof PortalMobileActionBar>[0]) {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <PortalMobileActionBar {...props} />
     </MemoryRouter>,
   );

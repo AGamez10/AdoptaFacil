@@ -23,7 +23,7 @@ function renderLanding(total = 0, Page: ComponentType = GeneralPortalPage) {
     ),
   );
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <SessionProvider initialStatus="unauthenticated">
         <Page />
       </SessionProvider>
@@ -93,7 +93,7 @@ describe('GeneralPortalPage (landing)', () => {
       ),
     );
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <CapabilitiesProvider value={OPEN_CAPABILITIES}>
           <SessionProvider initialStatus="unauthenticated">
             <GeneralPortalPage />
@@ -124,7 +124,7 @@ describe('GeneralPortalPage (landing)', () => {
       ),
     );
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <CapabilitiesProvider value={OPEN_CAPABILITIES}>
           <SessionProvider initialStatus="unauthenticated">
             <HelpPage />
@@ -216,7 +216,7 @@ describe('GeneralPortalPage (landing)', () => {
       }),
     );
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <CapabilitiesProvider value={OPEN_CAPABILITIES}>
           <SessionProvider initialStatus="unauthenticated">
             <HelpPage />
@@ -356,7 +356,7 @@ describe('GeneralPortalPage (landing)', () => {
       ),
     );
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <SessionProvider initialStatus="unauthenticated">
           <GeneralPortalPage />
         </SessionProvider>
@@ -474,10 +474,7 @@ describe('GeneralPortalPage (landing)', () => {
       ),
     );
     render(
-      <MemoryRouter
-        initialEntries={['/#campanas']}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={['/#campanas']}>
         <SessionProvider initialStatus="unauthenticated">
           <Routes>
             <Route path="/" element={<GeneralPortalPage />} />

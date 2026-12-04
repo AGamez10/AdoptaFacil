@@ -36,7 +36,7 @@ function stubApi(posts: PublicCommunityPost[], leaders: unknown[]) {
 
 function renderSection(capabilities = OPEN_CAPABILITIES) {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <CapabilitiesProvider value={capabilities}>
         <CommunityWallSection />
       </CapabilitiesProvider>

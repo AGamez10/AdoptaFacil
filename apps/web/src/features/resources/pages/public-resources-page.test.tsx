@@ -51,7 +51,7 @@ function stub(body: unknown, offers: unknown = { items: [], total: 0, limit: 12,
 
 function renderList() {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <PublicResourcesPage />
     </MemoryRouter>,
   );

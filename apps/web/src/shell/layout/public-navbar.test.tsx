@@ -9,7 +9,7 @@ import { PublicNavbar } from './public-navbar';
 
 function renderNavbar(capabilities = OPEN_CAPABILITIES) {
   return render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <CapabilitiesProvider value={capabilities}>
         <PublicNavbar />
       </CapabilitiesProvider>

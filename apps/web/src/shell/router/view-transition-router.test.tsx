@@ -1,7 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Action } from '@remix-run/router';
-import { Route, Routes, useNavigate } from 'react-router-dom';
+import { NavigationType as Action, Route, Routes, useNavigate } from 'react-router-dom';
 import { transitionDirection, ViewTransitionRouter } from './view-transition-router';
 
 let navigate: ReturnType<typeof useNavigate>;
@@ -12,7 +11,7 @@ function Grab() {
 
 function renderApp() {
   render(
-    <ViewTransitionRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <ViewTransitionRouter>
       <Grab />
       <Routes>
         <Route path="/" element={<h1>Inicio</h1>} />

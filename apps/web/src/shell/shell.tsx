@@ -41,7 +41,7 @@ export function Shell() {
     <RootErrorBoundary>
       <AppProviders session={{ mode: AUTH_MODE }}>
         {/* <BrowserRouter> con transiciones de vista entre pantallas. */}
-        <ViewTransitionRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <ViewTransitionRouter>
           <ScrollToTop />
           <IntentPreloader table={ROUTE_PRELOADS} />
           <RouteErrorBoundary>
