@@ -76,6 +76,7 @@ import {
   SignatureImageError,
   type SignatureMethod,
 } from './signature-image';
+import { keptAfterRefund } from '../donations/donation-refund-net';
 
 /** Firmante sellado en la fila (identificadores + hash, nunca la imagen). */
 interface SealedSigner extends OrgReportSigner {
@@ -1184,6 +1185,7 @@ export class ReportsService {
       include: {
         receipt: { select: { id: true, issuedAt: true } },
         certificate: { select: { code: true } },
+        refund: { select: { refundedAmount: true } },
       },
     });
     const campaignIds = [
@@ -1213,13 +1215,17 @@ export class ReportsService {
         id: d.id,
         conceptKind: d.conceptKind,
         conceptId: d.conceptId,
-        amountCharged: d.amountCharged,
-        breakdown: d.breakdown as unknown as {
-          net: number;
-          platformFee: number;
-          platformIva: number;
-          gatewayFee: number;
-          gatewayIva: number;
+        // Seguimiento de M3: lo reembolsado en parte no cuenta como recibido.
+        amountCharged: keptAfterRefund(d.amountCharged, d.refund),
+        breakdown: {
+          ...(d.breakdown as unknown as {
+            net: number;
+            platformFee: number;
+            platformIva: number;
+            gatewayFee: number;
+            gatewayIva: number;
+          }),
+          net: keptAfterRefund((d.breakdown as unknown as { net: number }).net, d.refund),
         },
         payer: (d.payer as { fullName?: string; documentId?: string } | null) ?? null,
         donorUserId: d.donorUserId,

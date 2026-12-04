@@ -13,6 +13,7 @@ import { TenantContextService } from '../../core/tenant/tenant-context.service';
 import { RbacService } from '../../core/rbac/rbac.service';
 import type { RequestUser } from '../../core/auth/auth.types';
 import { computeProgress } from '../campaigns/campaign-progress';
+import { keptAfterRefund } from '../donations/donation-refund-net';
 
 /** Mismos roles que YA ven cada dato en su propio módulo hoy (ver el doc
  *  comment de `OrgDonationsDashboardSummary`, contracts/dashboards.ts) — esta
@@ -104,14 +105,14 @@ export class OrgDonationsDashboardService {
       tx.donation.findMany({
         // P1-1: lo que volvió al donante (reembolso o contracargo) no suma.
         where: { organizationId, status: 'approved', reversal: null },
-        select: { breakdown: true },
+        select: { breakdown: true, refund: { select: { refundedAmount: true } } },
       }),
     ]);
     const countByStatus = (status: string): number =>
       statusGroups.find((group) => group.status === status)?._count._all ?? 0;
     const netReceivedTotal = netRows.reduce((sum, row) => {
       const breakdown = row.breakdown as unknown as { net: number };
-      return sum + breakdown.net;
+      return sum + keptAfterRefund(breakdown.net, row.refund);
     }, 0);
 
     return {

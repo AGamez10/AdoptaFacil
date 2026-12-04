@@ -191,8 +191,51 @@ describe('Community (M11, F-8: posts, comments, likes, RBAC, moderation)', () =>
     // One organization for the whole block (sign-ups are rate limited); its
     // registrant's roles are swapped per case.
     let member: Actor;
+    const verifiedDonor = `donante-verificado-${randomUUID()}@test.local`;
     beforeAll(async () => {
       member = await actorWithRoles('broadcast', []);
+      // run-final M5: a donor with a VERIFIED account (the only kind e-mailed)…
+      const donorOrg = randomUUID();
+      const donorId = randomUUID();
+      orgIds.push(donorOrg);
+      await admin.organization.create({
+        data: { id: donorOrg, name: 'Persona donante', status: 'approved' },
+      });
+      await admin.user.create({
+        data: {
+          id: donorId,
+          organizationId: donorOrg,
+          accountType: 'person',
+          email: verifiedDonor,
+          displayName: 'Donante Verificada',
+        },
+      });
+      await admin.authCredential.create({
+        data: {
+          userId: donorId,
+          organizationId: donorOrg,
+          accountType: 'person',
+          email: verifiedDonor,
+          passwordHash: 'x',
+          emailVerifiedAt: new Date(),
+        },
+      });
+      await admin.donation.create({
+        data: {
+          organizationId: member.orgId,
+          conceptKind: 'organization',
+          conceptId: member.orgId,
+          intendedAmount: 10000,
+          amountCharged: 10400,
+          breakdown: {},
+          collectionId: `col-${randomUUID()}`,
+          idempotencyKey: randomUUID(),
+          status: 'approved',
+          donorUserId: donorId,
+          payer: { email: verifiedDonor, fullName: 'Donante Verificada' },
+        },
+      });
+      // …and a GUEST donation whose typed address must never be e-mailed.
       await admin.donation.create({
         data: {
           organizationId: member.orgId,
@@ -253,6 +296,12 @@ describe('Community (M11, F-8: posts, comments, likes, RBAC, moderation)', () =>
       await setRoles(['administrator']);
       await createPost(member.token, campaign).expect(201);
       expect(campaignSends()).toBe(1);
+      // Only the verified account, never the guest's typed address (run-final M5).
+      expect(
+        send.mock.calls
+          .filter(([n]) => n?.template?.event === 'community.campaign_update')
+          .map(([n]) => n.to),
+      ).toEqual([verifiedDonor]);
 
       await setRoles(['owner']);
       for (let i = 1; i < MAX_CAMPAIGN_BROADCASTS_PER_DAY; i++) {
