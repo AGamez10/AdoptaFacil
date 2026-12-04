@@ -492,4 +492,38 @@ describe('Community business allies (panel, benefits, passes, impact)', () => {
     expect(results.filter((r) => r.status === 201)).toHaveLength(3);
     expect(results.filter((r) => r.status === 409)).toHaveLength(3);
   });
+
+  it('run-final B15: editing a rejected or hidden benefit does not reopen it past the cap', async () => {
+    const mine = await request(server)
+      .get('/community/business/benefits')
+      .set(auth(otherBusiness.token))
+      .expect(200);
+    const listingId = mine.body[0].listingId as string;
+    for (const decision of ['reject', 'hide'] as const) {
+      const open = (
+        await request(server).get('/community/business/benefits').set(auth(otherBusiness.token))
+      ).body.filter(
+        (b: { active: boolean; status: string }) =>
+          b.active && ['pending', 'approved'].includes(b.status),
+      ) as Array<{ id: string }>;
+      expect(open).toHaveLength(3);
+      const target = open[0]!.id;
+      await request(server)
+        .patch(`/platform/community/benefits/${target}/moderate`)
+        .set(auth(platformAdmin.token))
+        .send({ decision, reason: 'Prueba B15' })
+        .expect(200);
+      await request(server)
+        .post('/community/business/benefits')
+        .set(auth(otherBusiness.token))
+        .send({ listingId, title: `Reemplazo ${decision}` })
+        .expect(201);
+      const reopened = await request(server)
+        .patch(`/community/business/benefits/${target}`)
+        .set(auth(otherBusiness.token))
+        .send({ title: `Editado tras ${decision}` })
+        .expect(409);
+      expect(reopened.body.message).toContain('Pausa uno');
+    }
+  });
 });

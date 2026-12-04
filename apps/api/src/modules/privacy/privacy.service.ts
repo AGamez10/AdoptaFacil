@@ -34,6 +34,11 @@ export const RETAINED_AFTER_SUPPRESSION = [
     reason: 'Soporte de pagos y de lo que se le entregó a cada campaña.',
   },
   {
+    data: 'Certificados de voluntariado y servicio social ya emitidos',
+    reason:
+      'Soporte de lo que la organización certificó; conservan el nombre, nunca los datos de contacto.',
+  },
+  {
     data: 'Aceptaciones de la política de datos y consentimientos',
     reason: 'Prueba de la autorización que usted dio (Ley 1581, art. 9; Decreto 1377, art. 7).',
   },

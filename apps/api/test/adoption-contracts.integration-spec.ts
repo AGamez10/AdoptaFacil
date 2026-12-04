@@ -440,6 +440,28 @@ describe('Adoption contracts (M04: contract + signature, nuevo requerimiento)', 
     expect(res.body.status).toBe('pending_signatures');
   });
 
+  it('run-final B14: a signature write built from a stale copy never erases a committed signature', async () => {
+    const [current] = await admin.$queryRaw<Array<{ signers: Array<Record<string, unknown>> }>>`
+      SELECT signers FROM adoption_contracts WHERE id = ${contractId}::uuid`;
+    const rep = current!.signers.find((s) => s.role === 'organization_representative')!;
+    expect(rep.signedAt).toBeTruthy();
+    // Lo que escribiría una firma concurrente que leyó el contrato antes de la del representante.
+    const stale = current!.signers.map((s) =>
+      s.id === rep.id
+        ? { ...s, signedAt: null, signatureId: null }
+        : { ...s, signedAt: new Date().toISOString(), signatureId: 'stale' },
+    );
+    const adopter = current!.signers.find((s) => s.id === adopterSignerId)!;
+    const applied = await admin.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM adoption_contract_apply_signatures(
+        ${contractId}::uuid, ${adopter.userId as string}::uuid,
+        ${JSON.stringify(stale)}::jsonb, false, NULL)`;
+    expect(applied).toHaveLength(0);
+    const [after] = await admin.$queryRaw<Array<{ signers: Array<Record<string, unknown>> }>>`
+      SELECT signers FROM adoption_contracts WHERE id = ${contractId}::uuid`;
+    expect(after!.signers).toEqual(current!.signers);
+  });
+
   it('el adoptante DEBE dibujar/subir su firma — sin ella, 400', async () => {
     await request(server)
       .post(`/adoptions/contracts/${contractId}/signatures`)
