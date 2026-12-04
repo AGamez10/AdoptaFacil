@@ -162,6 +162,7 @@ const SELF_SERVICE = new Set([
   'POST /adoptions/deliveries/:id/confirm',
   'POST /adoptions/followups/:id/photo',
   'POST /adoptions/followups/:id/submit',
+  'POST /auth/email-verification',
   'POST /auth/mfa/enroll',
   'POST /auth/mfa/enroll/confirm',
   'POST /auth/mfa/verify',

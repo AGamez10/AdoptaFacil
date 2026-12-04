@@ -83,11 +83,16 @@ describe('Password recovery (request → link → confirm)', () => {
     notifications.sent.length = 0;
     await request(server).post('/auth/password-reset').send({ email }).expect(202);
     const token = tokenFromLink(notifications.sent.at(-1)!.body);
+    const verifiedAt = async () =>
+      (await admin.authCredential.findUnique({ where: { userId } }))?.emailVerifiedAt ?? null;
+    expect(await verifiedAt()).toBeNull();
 
     await request(server)
       .post('/auth/password-reset/confirm')
       .send({ token, password: newPassword })
       .expect(204);
+    // run-final M5: opening the emailed reset link proves the mailbox.
+    expect(await verifiedAt()).not.toBeNull();
 
     await request(server).post('/auth/login').send({ email, password: oldPassword }).expect(401);
     await request(server).post('/auth/login').send({ email, password: newPassword }).expect(200);

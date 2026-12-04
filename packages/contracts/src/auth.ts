@@ -97,6 +97,9 @@ export interface AuthenticatedUser {
   phone?: string;
   documentId?: string;
   address?: string;
+  /** run-final M5: the owner proved control of this mailbox. Only `GET /auth/me`
+   *  fills it; an unverified address never receives organization announcements. */
+  emailVerified?: boolean;
 }
 
 /** Google Sign-In (`POST /auth/google`): the ID token from Google Identity

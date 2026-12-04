@@ -500,7 +500,9 @@ export class DonationsService {
       return noop;
     }
     await this.applyMercadoPagoSettledBreakdown(organizationId, event);
-    return this.settle(event);
+    const outcome = await this.settle(event);
+    await this.recordPartialRefund(event);
+    return outcome;
   }
 
   /**
@@ -615,6 +617,7 @@ export class DonationsService {
       }
       await this.applyMercadoPagoSettledBreakdown(organizationId, event);
       const outcome = await this.settle(event);
+      await this.recordPartialRefund(event);
       if (outcome.applied && outcome.status === 'approved') settled++;
     }
     return { fetched: events.length, settled };
@@ -815,6 +818,83 @@ export class DonationsService {
     }
   }
 
+  /**
+   * Auditoría run-final M3: Mercado Pago reporta un reembolso PARCIAL como un
+   * pago que sigue aprobado (orden `processed`) con un total reembolsado. Lo
+   * reembolsado deja de contar para la campaña (solo lo nuevo, una vez) y el
+   * certificado tributario queda anulado desde el primer reembolso. El recibo
+   * y la donación no se reescriben (historia append-only). Un reembolso total
+   * llega como `voided` y sigue por `recordGatewayReversal`.
+   */
+  private async recordPartialRefund(event: NormalizedWebhookEvent): Promise<void> {
+    const refundedTotal = event.refundedAmount ?? 0;
+    if (event.status !== 'approved' || refundedTotal <= 0) return;
+    const rows = await this.prisma.$queryRaw<
+      Array<{
+        organization_id: string;
+        donation_id: string;
+        previous_refunded: number;
+        refunded_amount: number;
+        campaign_id: string | null;
+        campaign_subtracted: number;
+        first_refund: boolean;
+      }>
+    >(Prisma.sql`
+      SELECT * FROM apply_donation_partial_refund(${event.collectionId}, ${refundedTotal}::int)
+    `);
+    const applied = rows[0];
+    if (!applied) return;
+    await this.prisma.withOrgContext(applied.organization_id, async (tx) => {
+      await this.audit.recordWithTx(tx, {
+        organizationId: applied.organization_id,
+        actorUserId: null,
+        action: 'donation.partially_refunded',
+        entityType: 'donation',
+        entityId: applied.donation_id,
+        metadata: {
+          collectionId: event.collectionId,
+          dedupKey: event.dedupKey,
+          previousRefunded: applied.previous_refunded,
+          refundedAmount: applied.refunded_amount,
+        },
+      });
+      if (applied.campaign_id && applied.campaign_subtracted > 0) {
+        await this.audit.recordWithTx(tx, {
+          organizationId: applied.organization_id,
+          actorUserId: null,
+          action: 'campaign.funding_reversed',
+          entityType: 'campaign',
+          entityId: applied.campaign_id,
+          metadata: {
+            collectionId: event.collectionId,
+            net: applied.campaign_subtracted,
+            partial: true,
+          },
+        });
+      }
+      if (applied.first_refund) {
+        const certificate = await tx.donationCertificate.findUnique({
+          where: { donationId: applied.donation_id },
+          select: { id: true, code: true },
+        });
+        if (certificate) {
+          await this.audit.recordWithTx(tx, {
+            organizationId: applied.organization_id,
+            actorUserId: null,
+            action: 'donation.certificate_revoked',
+            entityType: 'donation_certificate',
+            entityId: certificate.id,
+            metadata: {
+              donationId: applied.donation_id,
+              code: certificate.code,
+              reason: 'partially_refunded',
+            },
+          });
+        }
+      }
+    });
+  }
+
   /** When the gateway reversed this donation (refund/chargeback), or null. */
   private async reversedAt(donationId: string): Promise<string | null> {
     const rows = await this.prisma.$queryRaw<Array<{ at: Date | null }>>(Prisma.sql`
@@ -866,7 +946,8 @@ export class DonationsService {
       // sin gating aquí — el servicio decide si la org es ESAL-RTE elegible;
       // si no lo es, simplemente no emite nada (no es un fallo del webhook).
       // Ola 1 (R1-1, D9): solo con FEATURE_DONATION_CERTIFICATES encendido.
-      if (this.certificatesEnabled) {
+      // run-final M3: a payment that already carries a refund is never certified.
+      if (this.certificatesEnabled && !((event.refundedAmount ?? 0) > 0)) {
         await this.certificates.tryIssueForApprovedDonation({
           donationId: donation.id,
           organizationId: donation.organization_id,

@@ -530,6 +530,9 @@ export class InvitationsService {
             email,
             passwordHash,
             ...(google ? { authProvider: 'google', googleSub: google.sub } : {}),
+            // run-final M5: the invitation link went to this address, so
+            // opening it proves the mailbox.
+            emailVerifiedAt: new Date(),
           },
         });
         await tx.userRole.create({ data: { organizationId, userId, role: row.role } });

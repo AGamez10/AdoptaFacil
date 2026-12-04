@@ -435,6 +435,47 @@ describe('Custody online payments (Mercado Pago, cuenta de la organización)', (
     await as(orgA).post(`/custody/charges/${chargeId}/payment-link`).expect(409);
   });
 
+  it('run-final M3: a partial refund is audited and the team is told to adjust the charge', async () => {
+    const attempt = await admin.custodyOnlinePayment.findFirstOrThrow({
+      where: { organizationId: orgA.orgId, gatewayPaymentId: 'PAY-ORDC1' },
+    });
+    orders.set('ORDC1', {
+      token: orgAccess,
+      body: order('ORDC1', attempt.collectionId, 100000, {
+        status_detail: 'partially_refunded',
+        transactions: {
+          payments: [
+            {
+              id: 'PAY-ORDC1',
+              amount: '100000.00',
+              status: 'processed',
+              status_detail: 'partially_refunded',
+              payment_method: { id: 'pse', type: 'bank_transfer' },
+            },
+          ],
+          refunds: [{ id: 'REF-C1', amount: '30000.00', status: 'processed' }],
+        },
+      }),
+    });
+    expect((await notifyOrder('ORDC1', attempt.collectionId).expect(200)).body.applied).toBe(false);
+    const audits = await admin.auditLog.findMany({
+      where: {
+        organizationId: orgA.orgId,
+        action: 'custody.online_payment_partially_refunded',
+        entityId: attempt.id,
+      },
+    });
+    expect(audits).toHaveLength(1);
+    expect(audits[0].metadata).toMatchObject({ refundedCop: 30000, amountCop: 100000 });
+    expect(
+      await admin.userNotification.count({
+        where: { kind: 'custody.online_payment_partially_refunded' },
+      }),
+    ).toBeGreaterThan(0);
+    // Nothing is invented: the payment stays as it was until the team adjusts it.
+    expect(await chargeOf(chargeId)).toMatchObject({ status: 'paid', balanceCop: 0 });
+  });
+
   it('a refund reported by Mercado Pago voids the payment and the charge owes again', async () => {
     const attempt = await admin.custodyOnlinePayment.findFirstOrThrow({
       where: { organizationId: orgA.orgId, gatewayPaymentId: 'PAY-ORDC4' },
@@ -555,6 +596,7 @@ describe('Custody online payments (Mercado Pago, cuenta de la organización)', (
     const kinds = new Set(notices.map((n) => n.kind));
     expect(kinds).toEqual(
       new Set([
+        'custody.online_payment_partially_refunded',
         'custody.online_payment_received',
         'custody.online_payment_reversed',
         'custody.online_payment_review',

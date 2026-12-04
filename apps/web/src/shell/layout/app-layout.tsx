@@ -1,6 +1,7 @@
 import { Suspense, useEffect, type ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { PlatformMfaGate } from '../../features/platform-team/components/platform-mfa-gate';
+import { VerifyEmailNotice } from '../../features/auth/components/verify-email-notice';
 import { useNav } from '../navigation/nav-context';
 import { LayoutErrorBoundary } from './error-boundary';
 import { Header } from './header';
@@ -32,6 +33,7 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Header />
+        <VerifyEmailNotice />
         <main className="flex-1">
           <LayoutErrorBoundary
             resetKeys={[location.pathname]}

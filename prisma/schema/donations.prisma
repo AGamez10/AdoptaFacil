@@ -60,6 +60,7 @@ model Donation {
   receipt     DonationReceipt?
   certificate DonationCertificate?
   reversal    DonationReversal?
+  refund      DonationRefund?
 
   @@unique([organizationId, idempotencyKey])
   @@unique([collectionId])
@@ -171,4 +172,20 @@ model DonationReversal {
 
   @@index([organizationId])
   @@map("donation_reversals")
+}
+
+/// Auditoría run-final M3: total reembolsado (acumulado) de una donación que
+/// sigue aprobada (reembolso parcial de Mercado Pago). Solo crece; la escribe
+/// la función DEFINER `apply_donation_partial_refund`. Anula el certificado.
+model DonationRefund {
+  donationId      String   @id @map("donation_id") @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  refundedAmount  Int      @map("refunded_amount")
+  firstRefundedAt DateTime @default(now()) @map("first_refunded_at")
+  updatedAt       DateTime @default(now()) @map("updated_at")
+
+  donation Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("donation_refunds")
 }

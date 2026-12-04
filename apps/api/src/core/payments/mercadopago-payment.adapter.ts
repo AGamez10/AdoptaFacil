@@ -249,6 +249,32 @@ function integerAmount(value: unknown): number {
   return typeof n === 'number' && Number.isFinite(n) && Number.isInteger(n) ? n : Number.NaN;
 }
 
+/** Refund states that mean the money went back (payments: `approved`;
+ *  Orders: `processed`). A refund without a status is counted too. */
+const REFUND_DONE = new Set(['approved', 'processed', 'refunded', 'accredited']);
+
+/**
+ * Run-final M3: how much of a still-approved payment was already returned, in
+ * integer COP pesos. Takes the larger of the reported total
+ * (`transaction_amount_refunded`) and the sum of the listed refunds, so it is
+ * the same under either representation Mercado Pago uses. Non-finite or
+ * negative values count as 0; whole pesos only (rounded down).
+ */
+export function refundedTotalOf(reportedTotal: unknown, refunds: unknown): number {
+  const toNumber = (v: unknown) => {
+    const n = typeof v === 'string' ? Number(v) : v;
+    return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const listed = (Array.isArray(refunds) ? refunds : []).reduce(
+    (acc: number, r: Record<string, unknown> | null) => {
+      const status = typeof r?.status === 'string' ? r.status : undefined;
+      return status === undefined || REFUND_DONE.has(status) ? acc + toNumber(r?.amount) : acc;
+    },
+    0,
+  );
+  return Math.floor(Math.max(toNumber(reportedTotal), listed));
+}
+
 /** Decimal as reported, kept as a string (never rounded here). */
 function decimalString(value: unknown): string | null {
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
@@ -611,11 +637,16 @@ export class MercadoPagoPaymentAdapter implements PaymentPort {
 
     let status = mercadoPagoOrderStatus(order?.status);
     const totalAmount = integerAmount(order?.total_amount);
-    // An approval needs the order to be paid in full.
+    const transactionRefunds = (transactions as { refunds?: unknown }).refunds;
+    const refundedAmount = refundedTotalOf(undefined, transactionRefunds);
+    // An approval needs the order to be paid in full. Money refunded later
+    // (run-final M3) may show up as a lower paid amount: it still was paid.
+    const paidAmount =
+      order?.total_paid_amount === undefined ? totalAmount : integerAmount(order.total_paid_amount);
     if (
       status === 'approved' &&
-      order?.total_paid_amount !== undefined &&
-      integerAmount(order.total_paid_amount) !== totalAmount
+      paidAmount !== totalAmount &&
+      paidAmount + refundedAmount !== totalAmount
     ) {
       status = 'pending';
     }
@@ -623,7 +654,7 @@ export class MercadoPagoPaymentAdapter implements PaymentPort {
     const paymentId = String(payment?.id ?? orderId);
     const paymentMethod = (payment?.payment_method ?? {}) as Record<string, unknown>;
     const currency = typeof order?.currency === 'string' ? order.currency : 'COP';
-    // Fees, net received and refunds are not part of the order read-back: the
+    // Fees and net received are not part of the order read-back: the
     // creation breakdown stays (see `applyMercadoPagoSettledBreakdown`).
     const snapshot = mercadoPagoPaymentSnapshot(
       {
@@ -633,6 +664,9 @@ export class MercadoPagoPaymentAdapter implements PaymentPort {
         transaction_amount: payment?.paid_amount ?? payment?.amount ?? order?.total_amount,
         payment_type_id: paymentMethod.type,
         payment_method_id: paymentMethod.id,
+        // Run-final M3: the order's refunds go to the reconciliation record too.
+        refunds: Array.isArray(transactionRefunds) ? transactionRefunds : [],
+        transaction_amount_refunded: refundedAmount > 0 ? refundedAmount : undefined,
       },
       paymentId,
       collectorId,
@@ -648,6 +682,7 @@ export class MercadoPagoPaymentAdapter implements PaymentPort {
       // Established by the read-back with the org's own token.
       receiverAccountId: collectorId,
       mercadopagoPayment: snapshot,
+      ...(refundedAmount > 0 ? { refundedAmount } : {}),
     };
   }
 
@@ -687,6 +722,7 @@ export class MercadoPagoPaymentAdapter implements PaymentPort {
     );
     const paymentId = String(payment?.id ?? fallbackId);
     const snapshot = mercadoPagoPaymentSnapshot(payment ?? {}, paymentId, collectorId, reference);
+    const refundedAmount = refundedTotalOf(payment?.transaction_amount_refunded, payment?.refunds);
     return {
       eventId: paymentId,
       collectionId: reference,
@@ -696,6 +732,7 @@ export class MercadoPagoPaymentAdapter implements PaymentPort {
       currency: typeof payment?.currency_id === 'string' ? payment.currency_id : '',
       receiverAccountId: collectorId,
       mercadopagoPayment: snapshot,
+      ...(refundedAmount > 0 ? { refundedAmount } : {}),
     };
   }
 

@@ -108,7 +108,7 @@ describe('Café: lotes con QR, checkout con stock y aporte a la campaña elegida
     reference: string,
     status: string,
     amount: number,
-    opts: { badSignature?: boolean; paymentId?: string } = {},
+    opts: { badSignature?: boolean; paymentId?: string; refundedAmount?: number } = {},
   ) {
     const id = opts.paymentId ?? String(paymentSeq++);
     mp.payments.set(id, {
@@ -118,6 +118,7 @@ describe('Café: lotes con QR, checkout con stock y aporte a la campaña elegida
       amount,
       currency: 'COP',
       liveMode: true,
+      ...(opts.refundedAmount ? { refundedAmount: opts.refundedAmount } : {}),
     });
     const ts = String(Math.floor(realNow() / 1000));
     const requestId = randomUUID();
@@ -402,6 +403,35 @@ describe('Café: lotes con QR, checkout con stock y aporte a la campaña elegida
       contributionTotalCop: 4_400,
     });
     expect(JSON.stringify(status.body)).not.toContain(buyer.email);
+  });
+
+  it('run-final M3: una devolución parcial del pago queda en la bitácora para ajustar el aporte', async () => {
+    const order = await admin.coffeeOrder.findUniqueOrThrow({
+      where: { reference: firstReference },
+    });
+    const res = await notifyPayment(firstReference, 'approved', 55_998, {
+      paymentId: order.mpPaymentId as string,
+      refundedAmount: 27_999,
+    }).expect(200);
+    expect(res.body).toEqual({ applied: false });
+    const audits = await admin.auditLog.findMany({
+      where: { action: 'coffee.order_partially_refunded', entityId: order.id },
+    });
+    expect(audits).toHaveLength(1);
+    expect(audits[0].metadata).toMatchObject({ refundedCop: 27_999, contributionTotalCop: 4_400 });
+    // El pedido no cambia solo: lo ajusta el equipo.
+    expect((await admin.coffeeOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(
+      'paid',
+    );
+    // Deja el pago como estaba para las pruebas siguientes.
+    mp.payments.set(order.mpPaymentId as string, {
+      id: order.mpPaymentId as string,
+      status: 'approved',
+      externalReference: firstReference,
+      amount: 55_998,
+      currency: 'COP',
+      liveMode: true,
+    });
   });
 
   it('un pago duplicado queda en la bitácora y solo el reverso del pago que confirmó anula la compra', async () => {

@@ -27,6 +27,7 @@ describe('Org urgent announcements', () => {
   const admin = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
   const createdOrgIds: string[] = [];
   const sent: NotificationMessage[] = [];
+  const verifications: NotificationMessage[] = [];
   const tag = randomUUID().slice(0, 8);
   const shared = `shared-${tag}@test.local`;
   const adopterOnly = `adopter-${tag}@test.local`;
@@ -61,14 +62,30 @@ describe('Org urgent announcements', () => {
 
   const typedThirdParty = `third-party-${tag}@victim.test`;
 
+  const guestDonor = `guest-donor-${tag}@victim.test`;
+  const unverified = `unverified-${tag}@victim.test`;
+
   /** A real person account with `email`, whose request carries a DIFFERENT
-   *  typed address (audit run-4 F2: only the account address may be used). */
-  async function seedRequest(org: Actor, email: string, fullName: string) {
+   *  typed address (audit run-4 F2: only the account address may be used).
+   *  run-final M5: the owner opens the emailed link unless `verify` is false. */
+  async function seedRequest(org: Actor, email: string, fullName: string, verify = true) {
     const person = await request(server)
       .post('/auth/register/person')
       .send({ ...LEGAL_PERSON, displayName: fullName, email, password: 'password-1234' })
       .expect(201);
     createdOrgIds.push(person.body.user.organizationId);
+    if (verify) {
+      const find = () => verifications.find((m) => m.to === email);
+      const start = Date.now();
+      while (!find() && Date.now() - start < 15_000) await new Promise((r) => setTimeout(r, 50));
+      const mail = find();
+      const token = /verificar-correo\?token=([\w%-]+)/.exec(mail?.body ?? '')?.[1];
+      expect(token).toBeTruthy();
+      await request(server)
+        .post('/auth/email-verification/confirm')
+        .send({ token: decodeURIComponent(token as string) })
+        .expect(204);
+    }
     await admin.adoptionRequest.create({
       data: {
         organizationId: org.orgId,
@@ -79,9 +96,12 @@ describe('Org urgent announcements', () => {
         message: 'Quiero adoptar con mucho cariño y responsabilidad.',
       },
     });
+    return person.body.user.id as string;
   }
 
-  async function seedDonation(org: Actor, email: string) {
+  /** An approved donation; without `donorUserId` it is a GUEST donation whose
+   *  typed payer.email nobody verified (never an announcement contact). */
+  async function seedDonation(org: Actor, email: string, donorUserId?: string) {
     await admin.donation.create({
       data: {
         organizationId: org.orgId,
@@ -93,6 +113,7 @@ describe('Org urgent announcements', () => {
         collectionId: `col-${randomUUID()}`,
         idempotencyKey: randomUUID(),
         status: 'approved',
+        donorUserId,
         payer: { email: email.toUpperCase(), fullName: 'Laura Gómez' },
       },
     });
@@ -113,7 +134,10 @@ describe('Org urgent announcements', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(NOTIFICATION_TRANSPORT)
       .useValue({
-        send: async (m: NotificationMessage) => void sent.push(m),
+        // Verification links go apart: they arrive asynchronously and must
+        // never be mistaken for an announcement.
+        send: async (m: NotificationMessage) =>
+          void (/verificar-correo\?token=/.test(m.body ?? '') ? verifications : sent).push(m),
       } satisfies NotificationPort)
       .compile();
     app = moduleRef.createNestApplication();
@@ -122,15 +146,21 @@ describe('Org urgent announcements', () => {
 
     orgA = await registerOrg('Refugio Anuncios A');
     orgB = await registerOrg('Refugio Anuncios B');
-    await seedRequest(orgA, shared, 'Ana Pérez');
+    const sharedUser = await seedRequest(orgA, shared, 'Ana Pérez');
     await seedRequest(orgA, adopterOnly, 'Carlos Ruiz');
-    await seedDonation(orgA, shared);
+    await seedDonation(orgA, shared, sharedUser);
+    // run-final M5: neither a guest's typed address nor an unverified account counts.
+    await seedDonation(orgA, guestDonor);
+    await seedRequest(orgA, unverified, 'Sin Verificar', false);
     await seedRequest(orgB, otherOrgContact, 'Otra Persona');
+    sent.length = 0;
   });
 
   afterAll(async () => {
     await admin.emailSuppression.deleteMany({
-      where: { emailHash: { in: [shared, adopterOnly, otherOrgContact].map(hashEmail) } },
+      where: {
+        emailHash: { in: [shared, adopterOnly, otherOrgContact, unverified].map(hashEmail) },
+      },
     });
     await purgeOrganizations(admin, createdOrgIds);
     await admin.$disconnect();
@@ -190,6 +220,8 @@ describe('Org urgent announcements', () => {
     expect(to).toEqual([adopterOnly, shared].sort());
     expect(to).not.toContain(otherOrgContact);
     expect(to).not.toContain(typedThirdParty);
+    expect(to).not.toContain(guestDonor);
+    expect(to).not.toContain(unverified);
     const html = sent[0].html ?? '';
     expect(html).toContain('Hogar temporal hoy');
     expect(html).toContain(`&amp;o=${orgA.orgId}`);
@@ -301,5 +333,52 @@ describe('Org urgent announcements', () => {
         where: { organizationId: orgB.orgId, action: 'org.announcement_sent' },
       }),
     ).toBe(ORG_ANNOUNCEMENT_DAILY_LIMIT);
+  });
+
+  it('run-final M5: an address counts only once its owner verifies it, with a single-use link', async () => {
+    const audience = async () =>
+      (await request(server).get('/org/announcements/audience').set(auth(orgA.token)).expect(200))
+        .body as { donors: number; adopters: number };
+    // (The guest donation's typed address and the unverified account never
+    // counted: see the first test.) Earlier tests may have opted someone out.
+    const before = await audience();
+
+    const late = `late-${tag}@test.local`;
+    await seedRequest(orgA, late, 'Verifica Tarde', false);
+    expect((await audience()).adopters).toBe(before.adopters);
+
+    const person = await request(server)
+      .post('/auth/login')
+      .send({ email: late, password: 'password-1234' })
+      .expect(200);
+    const me = async () =>
+      (await request(server).get('/auth/me').set(auth(person.body.tokens.accessToken)).expect(200))
+        .body as { emailVerified: boolean };
+    expect((await me()).emailVerified).toBe(false);
+    verifications.length = 0;
+    await request(server)
+      .post('/auth/email-verification')
+      .set(auth(person.body.tokens.accessToken))
+      .expect(200)
+      .expect(({ body }) => expect(body).toEqual({ alreadyVerified: false }));
+    const start = Date.now();
+    while (verifications.length < 1 && Date.now() - start < 15_000) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const token = decodeURIComponent(
+      /verificar-correo\?token=([\w%-]+)/.exec(verifications[0]?.body ?? '')?.[1] as string,
+    );
+    expect(verifications[0].to).toBe(late);
+    await request(server).post('/auth/email-verification/confirm').send({ token: 'x' }).expect(400);
+    await request(server).post('/auth/email-verification/confirm').send({ token }).expect(204);
+    // Single use.
+    await request(server).post('/auth/email-verification/confirm').send({ token }).expect(400);
+    expect((await me()).emailVerified).toBe(true);
+    expect((await audience()).adopters).toBe(before.adopters + 1);
+    await request(server)
+      .post('/auth/email-verification')
+      .set(auth(person.body.tokens.accessToken))
+      .expect(200)
+      .expect(({ body }) => expect(body).toEqual({ alreadyVerified: true }));
   });
 });

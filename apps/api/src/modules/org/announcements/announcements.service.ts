@@ -180,59 +180,39 @@ export class AnnouncementsService {
     );
   }
 
-  /** Distinct contacts per audience, read under the org's RLS context. */
+  /**
+   * Distinct contacts per audience. Auditoría run-final M5: only ACCOUNTS whose
+   * owner proved control of the mailbox (`email_verified_at`) and that relate to
+   * the organization (approved donation not reversed, adoption request,
+   * volunteer enrollment not rejected). Never a typed address: not the guest
+   * donor's `payer.email`, not `applicant.email`, not `volunteer_email`.
+   */
   private async contacts(organizationId: string): Promise<Record<AnnouncementAudience, Contact[]>> {
-    const [donations, requests, enrollments, applicantAccounts] = await this.prisma.withOrgContext(
-      organizationId,
-      (tx) =>
-        Promise.all([
-          tx.donation.findMany({
-            where: { organizationId, status: 'approved', reversal: null },
-            select: { payer: true, donorUserId: true },
-            take: MAX_RECIPIENTS * 2,
-          }),
-          tx.adoptionRequest.findMany({
-            where: { organizationId },
-            select: { applicant: true, applicantUserId: true },
-            take: MAX_RECIPIENTS * 2,
-          }),
-          tx.volunteerEnrollment.findMany({
-            where: { organizationId, status: { not: 'rejected' } },
-            select: { volunteerEmail: true, volunteerName: true, volunteerUserId: true },
-            take: MAX_RECIPIENTS * 2,
-          }),
-          // Auditoría run-4 F2: el correo de quien pidió adoptar sale de SU
-          // CUENTA, nunca del texto `applicant.email` que escribió el cliente.
-          tx.$queryRaw<Array<{ user_id: string; email: string }>>(
-            Prisma.sql`SELECT user_id, email FROM adoption_applicant_account_emails(${organizationId}::uuid)`,
-          ),
-        ]),
+    const rows = await this.prisma.withOrgContext(organizationId, (tx) =>
+      tx.$queryRaw<
+        Array<{
+          audience: AnnouncementAudience;
+          user_id: string;
+          email: string;
+          name: string | null;
+        }>
+      >(
+        Prisma.sql`SELECT audience, user_id, email, name FROM org_announcement_contacts(${organizationId}::uuid)`,
+      ),
     );
-    const accountEmailByUser = new Map(applicantAccounts.map((a) => [a.user_id, a.email]));
-    const fromJson = (value: unknown, nameKey: string, userId?: string | null): Contact | null => {
-      const obj = value as Record<string, unknown> | null;
-      const email = typeof obj?.email === 'string' ? obj.email.trim() : '';
-      const name = typeof obj?.[nameKey] === 'string' ? (obj[nameKey] as string).trim() : undefined;
-      return isEmail(email) ? { email, name, userId: userId ?? undefined } : null;
-    };
-    return {
-      donors: unique(donations.map((d) => fromJson(d.payer, 'fullName', d.donorUserId))),
-      adopters: unique(
-        requests.map((r) => {
-          const email = accountEmailByUser.get(r.applicantUserId);
-          if (!email) return null;
-          const obj = { ...(r.applicant as Record<string, unknown> | null), email };
-          return fromJson(obj, 'fullName', r.applicantUserId);
-        }),
-      ),
-      volunteers: unique(
-        enrollments.map((e) =>
-          isEmail(e.volunteerEmail.trim())
-            ? { email: e.volunteerEmail.trim(), name: e.volunteerName, userId: e.volunteerUserId }
-            : null,
-        ),
-      ),
-    };
+    const of = (audience: AnnouncementAudience) =>
+      unique(
+        rows
+          .filter((r) => r.audience === audience)
+          .slice(0, MAX_RECIPIENTS * 2)
+          .map((r) => {
+            const email = r.email.trim();
+            return isEmail(email)
+              ? { email, name: r.name?.trim() || undefined, userId: r.user_id }
+              : null;
+          }),
+      );
+    return { donors: of('donors'), adopters: of('adopters'), volunteers: of('volunteers') };
   }
 
   private async suppressedHashes(organizationId: string, emails: string[]): Promise<Set<string>> {

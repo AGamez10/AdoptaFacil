@@ -140,6 +140,13 @@ export interface NormalizedWebhookEvent {
   /** ADR-PAG-003: the full read-back of a Mercado Pago payment, for the
    *  per-account reconciliation record. Server-only. */
   mercadopagoPayment?: MercadoPagoPaymentSnapshot;
+  /**
+   * Run-final M3: total already refunded on a payment that is still approved
+   * (a PARTIAL refund), integer COP pesos, cumulative. Mercado Pago keeps the
+   * status `approved`/`processed` and only reports the returned money here.
+   * Optional/additive: absent or 0 = nothing returned.
+   */
+  refundedAmount?: number;
 }
 
 /**

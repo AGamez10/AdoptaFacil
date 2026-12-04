@@ -34,6 +34,7 @@ import type { RequestUser } from './auth.types';
 import { clearRefreshCookie, REFRESH_COOKIE_NAME, setRefreshCookie } from './refresh-cookie.util';
 import {
   completeProfileSchema,
+  emailVerificationConfirmSchema,
   googleSignInSchema,
   loginSchema,
   logoutSchema,
@@ -192,6 +193,27 @@ export class AuthController {
     @Body(new ZodValidationPipe(passwordResetConfirmSchema)) dto: PasswordResetConfirmDto,
   ): Promise<void> {
     await this.auth.confirmPasswordReset(dto.token, dto.password);
+  }
+
+  /** run-final M5: send a new verification link to the caller's own address. */
+  @Post('email-verification')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 3, ttl: 10 * 60_000 } })
+  requestEmailVerification(
+    @CurrentUser() user: RequestUser,
+  ): Promise<{ alreadyVerified: boolean }> {
+    return this.auth.requestEmailVerification(user);
+  }
+
+  /** run-final M5: consume the emailed link (public; generic 400 on any bad token). */
+  @Post('email-verification/confirm')
+  @HttpCode(204)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async confirmEmailVerification(
+    @Body(new ZodValidationPipe(emailVerificationConfirmSchema)) dto: { token: string },
+  ): Promise<void> {
+    await this.auth.confirmEmailVerification(dto.token);
   }
 
   @Get('me')

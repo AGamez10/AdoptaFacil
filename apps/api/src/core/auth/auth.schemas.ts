@@ -58,6 +58,11 @@ export const passwordResetConfirmSchema = z.object({
   password,
 });
 
+// run-final M5: the single-use token from the emailed verification link.
+export const emailVerificationConfirmSchema = z.object({
+  token: z.string().min(1).max(512),
+});
+
 // T-Google-SignIn: the raw ID token from Google Identity Services (or the
 // FakeIdentityAdapter's documented "fake:<email>:<name>" / base64url-JSON
 // format in dev). Verified server-side via IdentityPort — never trusted as-is.

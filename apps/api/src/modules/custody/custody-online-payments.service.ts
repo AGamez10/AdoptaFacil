@@ -565,10 +565,52 @@ export class CustodyOnlinePaymentsService {
       });
       return { matched: true, applied: false };
     }
-    return {
-      matched: true,
-      applied: await this.settle(organizationId, reference, gatewayPaymentId),
-    };
+    const applied = await this.settle(organizationId, reference, gatewayPaymentId);
+    await this.flagPartialRefund(organizationId, reference, gatewayPaymentId, event);
+    return { matched: true, applied };
+  }
+
+  /**
+   * Auditoría run-final M3: Mercado Pago reporta una devolución PARCIAL como
+   * un pago que sigue aprobado, con un total devuelto. El pago queda en la
+   * cuenta tal cual (no se inventa un abono ni un cargo por la diferencia:
+   * cuánto se devolvió y por qué lo decide la organización desde su Mercado
+   * Pago), pero queda en la bitácora y el equipo recibe un aviso para ajustar
+   * el cobro. Un aviso por cada nuevo total devuelto.
+   */
+  private async flagPartialRefund(
+    organizationId: string,
+    reference: string,
+    gatewayPaymentId: string,
+    event: NormalizedWebhookEvent,
+  ): Promise<void> {
+    const refundedCop = event.refundedAmount ?? 0;
+    if (refundedCop <= 0) return;
+    const attempt = await this.inOrganization(organizationId, (tx) =>
+      tx.custodyOnlinePayment.findUnique({
+        where: { collectionId: reference },
+        select: { id: true, status: true, gatewayPaymentId: true, amountCop: true },
+      }),
+    );
+    if (!attempt || attempt.status !== 'approved') return;
+    if (attempt.gatewayPaymentId && attempt.gatewayPaymentId !== gatewayPaymentId) return;
+    const dedupeKey = `custody_online_partial_refund:${attempt.id}:${refundedCop}`;
+    await this.core.audit.record({
+      organizationId,
+      actorUserId: null,
+      action: 'custody.online_payment_partially_refunded',
+      entityType: 'custody_online_payment',
+      entityId: attempt.id,
+      metadata: { refundedCop, amountCop: attempt.amountCop, dedupKey: event.dedupKey },
+    });
+    await this.notify(organizationId, {
+      kind: 'custody.online_payment_partially_refunded',
+      tone: 'warning',
+      title: 'Devolución parcial de un pago en línea de guardería',
+      body: `Mercado Pago informó que se devolvieron ${formatCop(refundedCop)} de un pago de ${formatCop(attempt.amountCop)}. El pago sigue registrado completo: revisa el cobro y ajústalo.`,
+      href: CUSTODY_HREF,
+      dedupeKey,
+    });
   }
 
   /**

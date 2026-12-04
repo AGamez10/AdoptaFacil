@@ -373,6 +373,16 @@ export class CoffeePublicService {
           if (order.mpPaymentId && order.mpPaymentId !== payment.id) {
             this.logger.warn(`coffee order ${reference} got a second approved payment`);
             await audit('coffee.order_duplicate_payment', { amount: payment.amount });
+          } else if (order.status === 'paid' && (payment.refundedAmount ?? 0) > 0) {
+            // Auditoría run-final M3: devolución PARCIAL (el pago sigue
+            // aprobado). El pedido no cambia solo; queda en la bitácora para
+            // que el equipo ajuste el aporte a la campaña.
+            this.logger.warn(`coffee order ${reference} was partially refunded`);
+            await audit('coffee.order_partially_refunded', {
+              refundedCop: payment.refundedAmount,
+              campaignId: order.campaignId,
+              contributionTotalCop: order.contributionTotalCop,
+            });
           }
           return { applied: false as const };
         }
@@ -391,6 +401,13 @@ export class CoffeePublicService {
           campaignId: order.campaignId,
           contributionTotalCop: order.contributionTotalCop,
         });
+        if ((payment.refundedAmount ?? 0) > 0) {
+          await audit('coffee.order_partially_refunded', {
+            refundedCop: payment.refundedAmount,
+            campaignId: order.campaignId,
+            contributionTotalCop: order.contributionTotalCop,
+          });
+        }
         return {
           applied: true as const,
           notify: status,

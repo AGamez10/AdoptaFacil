@@ -8,3 +8,9 @@ export function buildPasswordResetLink(webBaseUrl: string, token: string): strin
   const base = webBaseUrl.replace(/\/+$/, '');
   return `${base}/reset-password?token=${encodeURIComponent(token)}`;
 }
+
+/** run-final M5: the link that proves the owner controls the account email. */
+export function buildEmailVerificationLink(webBaseUrl: string, token: string): string {
+  const base = webBaseUrl.replace(/\/+$/, '');
+  return `${base}/verificar-correo?token=${encodeURIComponent(token)}`;
+}
