@@ -514,6 +514,36 @@ export class CoffeeAdminService {
       if (!committed) {
         throw new BadRequestException('Esa campaña no tiene aportes comprometidos del café.');
       }
+      // Lo entregado nunca pasa de lo comprometido, ni una corrección lo deja bajo cero.
+      // El candado serializa dos registros simultáneos para la misma campaña.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`coffee-delivery:${input.campaignId}`}))`;
+      const [paid, physical, delivered] = await Promise.all([
+        tx.coffeeOrder.aggregate({
+          where: { campaignId: input.campaignId, status: 'paid' },
+          _sum: { contributionTotalCop: true },
+        }),
+        tx.coffeePhysicalSale.aggregate({
+          where: { campaignId: input.campaignId },
+          _sum: { contributionTotalCop: true },
+        }),
+        tx.coffeeContributionDelivery.aggregate({
+          where: { campaignId: input.campaignId },
+          _sum: { amountCop: true },
+        }),
+      ]);
+      const committedCop =
+        (paid._sum.contributionTotalCop ?? 0) + (physical._sum.contributionTotalCop ?? 0);
+      const deliveredCop = delivered._sum.amountCop ?? 0;
+      if (input.amountCop > committedCop - deliveredCop) {
+        throw new ConflictException(
+          `Solo quedan ${Math.max(committedCop - deliveredCop, 0)} COP por entregar a esa campaña.`,
+        );
+      }
+      if (deliveredCop + input.amountCop < 0) {
+        throw new ConflictException(
+          `La corrección no puede pasar de lo ya entregado (${deliveredCop} COP).`,
+        );
+      }
       const delivery = await tx.coffeeContributionDelivery.create({
         data: {
           organizationId: actor.organizationId,

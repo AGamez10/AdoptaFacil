@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
@@ -227,8 +228,9 @@ export class PublicCoffeeController {
   checkout(
     @Param('code') code: string,
     @Body(new ZodValidationPipe(checkoutSchema)) dto: CoffeeCheckoutInput,
+    @Req() req: { ip?: string },
   ): Promise<CoffeeCheckoutResult> {
-    return this.coffee.startCheckout(code, dto);
+    return this.coffee.startCheckout(code, dto, req.ip ?? '');
   }
 }
 

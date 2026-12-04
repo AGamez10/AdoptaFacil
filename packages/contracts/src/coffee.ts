@@ -29,6 +29,13 @@ export const COFFEE_RESERVATION_MINUTES = 15;
 /** Bolsas por pedido. */
 export const COFFEE_MAX_UNITS_PER_ORDER = 10;
 
+/**
+ * Bolsas que una misma conexión (IP) puede tener apartadas sin pagar en un lote,
+ * sin importar el correo o teléfono que escriba. Dos pedidos completos: deja
+ * espacio a una feria con wifi compartido sin que alguien acapare el lote.
+ */
+export const COFFEE_MAX_UNPAID_UNITS_PER_REQUESTER = 2 * COFFEE_MAX_UNITS_PER_ORDER;
+
 /** Dominio por defecto del QR impreso. */
 export const COFFEE_DEFAULT_QR_DOMAIN = 'adoptafacil.org';
 
