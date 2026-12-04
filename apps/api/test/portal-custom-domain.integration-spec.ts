@@ -239,6 +239,28 @@ describe('Dominio propio del portal (pedir, verificar por DNS, servir, suspender
     await request(server).get('/public/portal-domains/ask').query({ domain }).expect(200);
   });
 
+  it('run-final V4: nombres al azar en el TLS no dejan sin certificado a un dominio verificado', async () => {
+    // Caddy pregunta siempre desde la misma IP: antes, 120 preguntas por minuto
+    // de cualquier dominio agotaban un único tope y el verificado recibía 429.
+    for (let i = 0; i < 130; i++) {
+      await request(server)
+        .get('/public/portal-domains/ask')
+        .query({ domain: `azar-${i}-${randomUUID().slice(0, 8)}.example` })
+        .expect(404);
+    }
+    await request(server).get('/public/portal-domains/ask').query({ domain }).expect(200);
+    // El tope sigue existiendo, pero por dominio.
+    let limited = 0;
+    for (let i = 0; i < 31; i++) {
+      const res = await request(server)
+        .get('/public/portal-domains/ask')
+        .query({ domain: 'mismo-nombre.example' });
+      if (res.status === 429) limited++;
+    }
+    expect(limited).toBeGreaterThan(0);
+    await request(server).get('/public/portal-domains/ask').query({ domain }).expect(200);
+  });
+
   it('si el plan ya no lo incluye queda suspendido: no se sirve ni renueva el certificado', async () => {
     setEnforced(true);
     const view = await request(server).get('/org/portal/domain').set(auth(ownerA)).expect(200);

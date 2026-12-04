@@ -60,7 +60,9 @@ export class PublicApiThrottlerGuard extends ThrottlerGuard {
   protected override async shouldSkip(context: ExecutionContext): Promise<boolean> {
     if (context.getType() !== 'http') return true;
     const req = context.switchToHttp().getRequest<Request>();
-    return !isPublicPath(req.path ?? req.url);
+    const path = req.path ?? req.url;
+    // Run-final V4: la consulta de Caddy tiene su propio tope por dominio.
+    return !isPublicPath(path) || normalizeRoutePath(path) === '/public/portal-domains/ask';
   }
 
   protected override async handleRequest(requestProps: ThrottlerRequest): Promise<boolean> {

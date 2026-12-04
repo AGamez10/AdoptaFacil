@@ -204,6 +204,9 @@ jobs:
           # Portal en <org>.APP_DOMAIN: mismo origen para el SPA y /api (VITE_API_URL=/api).
           curl -fsSk --resolve demo.localhost:443:127.0.0.1 https://demo.localhost/api/health | grep -q '"status":"ok"'
           curl -fsSk --resolve demo.localhost:443:127.0.0.1 -o /dev/null https://demo.localhost/
+          # Run-final V4: la pregunta de on_demand_tls no se atiende desde Internet.
+          test "$(curl -sk -o /dev/null -w '%{http_code}' 'https://localhost/api/public/portal-domains/ask?domain=x.example')" = "403"
+          test "$(curl -sk -o /dev/null -w '%{http_code}' 'https://localhost/API/Public/portal-domains/ask/?domain=x.example')" = "403"
           # www redirige al dominio principal.
           test "$(curl -sk --resolve www.localhost:443:127.0.0.1 -o /dev/null -w '%{http_code} %{redirect_url}' https://www.localhost/x)" = "301 https://localhost/x"
           # Solo Caddy publica puertos: Postgres, Redis y la API quedan en redes internas.

@@ -62,6 +62,15 @@
 		max_size 100MB
 	}
 
+	# Run-final V4: la pregunta de on_demand_tls es solo para Caddy, que la hace
+	# directo a api:3000. Desde Internet no se atiende (la API ya no la limita
+	# por IP sino por dominio). Insensible a mayúsculas y a barras repetidas o
+	# finales, como el enrutador de la API.
+	@portal_domain_ask path_regexp (?i)^/api/+public/+portal-domains/+ask/*$
+	handle @portal_domain_ask {
+		respond 403
+	}
+
 	handle_path /api/* {
 		reverse_proxy api:3000 {
 			header_up X-Forwarded-Proto {scheme}
