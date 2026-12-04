@@ -516,7 +516,8 @@ export class CoffeeAdminService {
       }
       // Lo entregado nunca pasa de lo comprometido, ni una corrección lo deja bajo cero.
       // El candado serializa dos registros simultáneos para la misma campaña.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`coffee-delivery:${input.campaignId}`}))`;
+      const lockKey = `coffee-delivery:${input.campaignId}`;
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
       const [paid, physical, delivered] = await Promise.all([
         tx.coffeeOrder.aggregate({
           where: { campaignId: input.campaignId, status: 'paid' },
