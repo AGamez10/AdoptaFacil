@@ -323,20 +323,22 @@ export class CommunityPostsService {
       });
 
       if (input.type === PostType.Campaign && broadcastsToday < MAX_CAMPAIGN_BROADCASTS_PER_DAY) {
-        const donations = await tx.donation.findMany({
-          where: { organizationId, status: 'approved', reversal: null },
-          select: { payer: true, donorUserId: true },
-        });
-        // One entry per address (first name seen wins), for a personal greeting.
+        // run-final M5 (same rule as announcements): only donors whose
+        // ACCOUNT email is verified, never the address a guest typed.
+        const donors = await tx.$queryRaw<
+          Array<{ user_id: string; email: string; name: string | null }>
+        >(
+          Prisma.sql`SELECT user_id, email, name FROM org_announcement_contacts(${organizationId}::uuid) WHERE audience = 'donors'`,
+        );
+        // One entry per address, for a personal greeting.
         const recipients = new Map<string, CampaignRecipient>();
-        for (const d of donations) {
-          const payer = d.payer as { email?: string; fullName?: string } | null;
-          const email = payer?.email?.trim();
+        for (const d of donors) {
+          const email = d.email.trim();
           if (!email || recipients.has(email.toLowerCase())) continue;
           recipients.set(email.toLowerCase(), {
             email,
-            name: payer?.fullName?.trim(),
-            userId: d.donorUserId ?? undefined,
+            name: d.name?.trim() || undefined,
+            userId: d.user_id,
           });
           if (recipients.size >= MAX_CAMPAIGN_NOTIFY_RECIPIENTS) break;
         }

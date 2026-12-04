@@ -10,6 +10,7 @@ import {
 import type { ImpactReportData } from './impact-report-data';
 import { ReportsService } from '../reports/reports.service';
 import { resolveReportPeriod } from '../reports/report-period';
+import { keptAfterRefund } from '../donations/donation-refund-net';
 
 interface DonationBreakdown {
   net?: number;
@@ -354,7 +355,11 @@ export class OrgExportsService {
           reversal: null,
           OR: [{ receipt: { issuedAt: range } }, { receipt: null, updatedAt: range }],
         },
-        select: { breakdown: true, donorUserId: true },
+        select: {
+          breakdown: true,
+          donorUserId: true,
+          refund: { select: { refundedAmount: true } },
+        },
       }),
     );
     const accounts = new Set(donations.map((d) => d.donorUserId).filter(Boolean));
@@ -400,7 +405,8 @@ export class OrgExportsService {
       donations: {
         count: donations.length,
         netTotal: donations.reduce(
-          (sum, d) => sum + ((d.breakdown as DonationBreakdown | null)?.net ?? 0),
+          (sum, d) =>
+            sum + keptAfterRefund((d.breakdown as DonationBreakdown | null)?.net ?? 0, d.refund),
           0,
         ),
         donors: accounts.size + guests,

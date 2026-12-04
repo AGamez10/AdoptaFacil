@@ -752,6 +752,31 @@ describe('Donations with Mercado Pago (OAuth of the organization, no split)', ()
         .body.revokedAt as string | null;
     expect(await publicCheck()).toBeNull();
 
+    // run-final B3 + M3 follow-up: what went back stops counting as income in
+    // the transparency ledger, the national totals and the org's own summary.
+    const figures = async () => ({
+      ledger: (
+        await request(server)
+          .get('/org/ledger')
+          .set('Authorization', `Bearer ${orgToken}`)
+          .expect(200)
+      ).body.totals.incomeCop as number,
+      // The SQL function itself (the HTTP route caches it for a few minutes).
+      national: Number(
+        (
+          await admin.$queryRaw<Array<{ data: { totals: { onlineDonationsCop: number } } }>>`
+            SELECT public_national_transparency() AS data`
+        )[0].data.totals.onlineDonationsCop,
+      ),
+      summary: (
+        await request(server)
+          .get('/org/summary')
+          .set('Authorization', `Bearer ${orgToken}`)
+          .expect(200)
+      ).body.donationsReceivedTotal as number,
+    });
+    const beforeRefund = await figures();
+
     payments.set('920001', {
       token: orgAccess,
       body: {
@@ -765,6 +790,10 @@ describe('Donations with Mercado Pago (OAuth of the organization, no split)', ()
     await notify('920001').expect(200); // repeated: subtracts nothing more
     expect(await raised()).toBe(d1.breakdown.net - 20000);
     expect(await partialAudits(d1.id)).toBe(1);
+    const afterPartial = await figures();
+    expect(afterPartial.ledger).toBe(beforeRefund.ledger - 20000);
+    expect(afterPartial.national).toBe(beforeRefund.national - 20000);
+    expect(afterPartial.summary).toBe(beforeRefund.summary - 20000);
     const refund = await admin.donationRefund.findUnique({ where: { donationId: d1.id } });
     expect(refund?.refundedAmount).toBe(20000);
     // The certificate is annulled from the first refund and cannot be re-generated.
@@ -783,6 +812,20 @@ describe('Donations with Mercado Pago (OAuth of the organization, no split)', ()
     });
     await notify('920001').expect(200);
     expect(await raised()).toBe(0);
+    // Fully reversed: shown as voided in the ledger, out of every total.
+    const afterFull = await figures();
+    expect(afterFull.ledger).toBe(beforeRefund.ledger - 50000);
+    expect(afterFull.national).toBe(beforeRefund.national - 50000);
+    const ledgerRow = (
+      await request(server)
+        .get('/org/ledger')
+        .set('Authorization', `Bearer ${orgToken}`)
+        .expect(200)
+    ).body.items.find(
+      (e: { source: string; voidReason?: string | null }) =>
+        e.source === 'online_donation' && e.voidReason?.includes('Reversada'),
+    );
+    expect(ledgerRow).toBeTruthy();
 
     // 2) Orders API: still "processed", with a processed refund of 10 000.
     const d2 = await donateToCampaign();

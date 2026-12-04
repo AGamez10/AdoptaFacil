@@ -242,6 +242,7 @@ export class InvitationsService {
       // cada una ocupará un puesto al aceptarse. Reinvitar al mismo correo no
       // ocupa un puesto nuevo. Un firmante no ocupa puesto.
       if (plan && !input.signerRole) {
+        await this.plans.lockSeats(tx, organizationId);
         const [members, pending] = await Promise.all([
           this.plans.countMembers(tx, organizationId),
           tx.organizationInvitation.count({
@@ -514,6 +515,7 @@ export class InvitationsService {
         // El plan pudo bajar entre la invitación y la aceptación. Un firmante
         // no ocupa puesto.
         if (plan && !row.signerRole) {
+          await this.plans.lockSeats(tx, organizationId);
           const members = await this.plans.countMembers(tx, organizationId);
           await this.plans.assertWithinLimit(organizationId, 'members', members + 1, plan);
         }

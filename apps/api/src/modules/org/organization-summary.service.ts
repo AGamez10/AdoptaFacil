@@ -13,6 +13,7 @@ import { TenantContextService } from '../../core/tenant/tenant-context.service';
 import { classifyDue } from '../animals/reminders.window';
 import { DocumentsService } from './documents.service';
 import { effectiveStatus } from './verification';
+import { keptAfterRefund } from '../donations/donation-refund-net';
 
 /**
  * % of formalization completed, derived from the state's POSITION in
@@ -92,7 +93,7 @@ export class OrganizationSummaryService {
             // campaña dejaba el tablero en $0. P1-1: lo reembolsado o
             // contracargado no suma.
             where: { organizationId, status: 'approved', reversal: null },
-            select: { breakdown: true },
+            select: { breakdown: true, refund: { select: { refundedAmount: true } } },
           }),
           tx.organizationProfile.findUnique({
             where: { organizationId },
@@ -150,7 +151,7 @@ export class OrganizationSummaryService {
 
     const donationsReceivedTotal = donationRows.reduce((sum, row) => {
       const breakdown = row.breakdown as unknown as { net: number };
-      return sum + breakdown.net;
+      return sum + keptAfterRefund(breakdown.net, row.refund);
     }, 0);
 
     const formalizationState =

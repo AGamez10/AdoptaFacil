@@ -48,10 +48,7 @@ const REPORT: CampaignAccountabilityReport = {
 
 function renderDetail(options: { state?: { campaign: CampaignPublic } } = {}) {
   return render(
-    <MemoryRouter
-      initialEntries={[{ pathname: '/campanas/c1', state: options.state ?? null }]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
+    <MemoryRouter initialEntries={[{ pathname: '/campanas/c1', state: options.state ?? null }]}>
       <Routes>
         <Route path="/campanas/:id" element={<PublicCampaignDetailPage />} />
       </Routes>

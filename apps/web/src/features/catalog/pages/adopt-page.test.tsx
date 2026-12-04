@@ -65,10 +65,7 @@ function LocationProbe() {
 
 function renderAt(route: string) {
   return render(
-    <MemoryRouter
-      initialEntries={[route]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
+    <MemoryRouter initialEntries={[route]}>
       <SessionProvider initialStatus="unauthenticated">
         <Routes>
           <Route path="/" element={<GeneralPortalPage />} />

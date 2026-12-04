@@ -21,10 +21,7 @@ function stubFetch(byUrl: (url: string) => { status: number; body: unknown }) {
 
 function renderAt(path: string) {
   return render(
-    <MemoryRouter
-      initialEntries={[path]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-    >
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/cafe" element={<CoffeeShopPage />} />
         <Route path="/c/:code" element={<PublicCoffeePage />} />

@@ -40,7 +40,7 @@ function renderHarness(action: () => Promise<string>) {
   const authApi = new MockAuthApi();
   return render(
     <AppProviders session={{ initialStatus: 'authenticated', authApi }}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <Harness action={action} />
       </MemoryRouter>
     </AppProviders>,

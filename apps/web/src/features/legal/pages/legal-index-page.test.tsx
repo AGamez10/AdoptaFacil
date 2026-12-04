@@ -13,7 +13,7 @@ vi.mock('../../../shell/layout', () => ({
 describe('LegalIndexPage · quién opera AdoptaFácil', () => {
   it('muestra al titular del RUT (persona natural, NIT, actividad, responsabilidad y dirección) sin la cédula', () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <LegalIndexPage />
       </MemoryRouter>,
     );

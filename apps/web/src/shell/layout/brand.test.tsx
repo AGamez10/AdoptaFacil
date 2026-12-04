@@ -21,7 +21,7 @@ describe('Brand', () => {
 
   it('con "to" es un enlace al inicio del lugar donde vive (/inicio en el sistema, / en lo público)', () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <Brand to="/inicio" />
         <Brand to="/" />
       </MemoryRouter>,

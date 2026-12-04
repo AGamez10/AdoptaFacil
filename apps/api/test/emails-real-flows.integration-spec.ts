@@ -207,22 +207,57 @@ describe('Branded emails on the real donation and sponsorship flows', () => {
   });
 
   it('a campaign post emails each past donor of the org once, greeting them by name', async () => {
+    // run-final M5: only donors with a VERIFIED account are e-mailed (never the
+    // address a guest typed), greeted by their account name.
     const donors = [
       { fullName: 'Marta Lucía Pérez', email: `flows-d1-${randomUUID()}@test.local` },
-      { fullName: '', email: `flows-d2-${randomUUID()}@test.local` },
+      { fullName: ' ', email: `flows-d2-${randomUUID()}@test.local` },
     ];
-    for (const donor of [...donors, donors[0]]) {
-      const res = await request(server)
-        .post('/donations')
-        .send({
+    const donorIds: string[] = [];
+    for (const donor of donors) {
+      const personOrg = randomUUID();
+      const userId = randomUUID();
+      orgIds.push(personOrg);
+      await admin.organization.create({
+        data: { id: personOrg, name: 'Persona', status: 'approved' },
+      });
+      await admin.user.create({
+        data: {
+          id: userId,
+          organizationId: personOrg,
+          accountType: 'person',
+          email: donor.email,
+          displayName: donor.fullName,
+        },
+      });
+      await admin.authCredential.create({
+        data: {
+          userId,
+          organizationId: personOrg,
+          accountType: 'person',
+          email: donor.email,
+          passwordHash: 'x',
+          emailVerifiedAt: new Date(),
+        },
+      });
+      donorIds.push(userId);
+    }
+    for (const donorUserId of [...donorIds, donorIds[0]]) {
+      await admin.donation.create({
+        data: {
           organizationId: orgId,
+          conceptKind: 'organization',
+          conceptId: orgId,
           intendedAmount: 10_000,
-          idempotencyKey: `flows-camp-${randomUUID()}`,
-          ...LEGAL_GUEST,
-          payer: donor.fullName ? donor : { email: donor.email },
-        })
-        .expect(201);
-      await approve(res.body.collectionId);
+          amountCharged: 10_400,
+          breakdown: {},
+          collectionId: `col-${randomUUID()}`,
+          idempotencyKey: randomUUID(),
+          status: 'approved',
+          donorUserId,
+          payer: {},
+        },
+      });
     }
 
     await request(server)

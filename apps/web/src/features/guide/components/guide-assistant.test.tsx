@@ -19,10 +19,7 @@ function renderGuide(
 ) {
   return render(
     <AppProviders session={session} capabilities={capabilities}>
-      <MemoryRouter
-        initialEntries={[route]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={[route]}>
         <GuideAssistant />
       </MemoryRouter>
     </AppProviders>,
@@ -42,10 +39,7 @@ function renderWithContext(
 ) {
   return render(
     <AppProviders session={session} capabilities={OPEN_CAPABILITIES}>
-      <MemoryRouter
-        initialEntries={[route]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={[route]}>
         <PageWithContext context={context} />
         <GuideAssistant />
       </MemoryRouter>
@@ -175,10 +169,7 @@ describe('GuideAssistant (R3-8, D14)', () => {
   it('never reads form values: typing in the page does not change what it shows', () => {
     const { container } = render(
       <AppProviders capabilities={CLOSED_CAPABILITIES}>
-        <MemoryRouter
-          initialEntries={['/register']}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
+        <MemoryRouter initialEntries={['/register']}>
           <input aria-label="Correo" defaultValue="" />
           <GuideAssistant />
         </MemoryRouter>

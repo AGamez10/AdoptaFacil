@@ -148,6 +148,9 @@ export function planActivatedBenefits(plan: PaidPlan): string {
  * Idempotent: every write is derived from Mercado Pago's own dates, so a
  * repeated notification yields the same row.
  */
+/** Charge statuses that give the money back (run-final B1). */
+const REVERSED_CHARGE = new Set(['refunded', 'charged_back', 'cancelled']);
+
 @Injectable()
 export class PlanBillingService {
   private readonly logger = new Logger('PlanBilling');
@@ -367,12 +370,30 @@ export class PlanBillingService {
     if (charge.preapprovalId && charge.paymentStatus === 'rejected') {
       return this.markPastDue(charge.preapprovalId, charge.id);
     }
+    // Auditoría run-final B1: a refunded or charged-back charge takes back
+    // the period it paid.
+    if (charge.preapprovalId && REVERSED_CHARGE.has(charge.paymentStatus ?? '')) {
+      return this.reverseCharge(
+        charge.preapprovalId,
+        charge.id,
+        charge.paymentStatus as string,
+        charge.chargedAt,
+      );
+    }
     if (!charge.preapprovalId || charge.paymentStatus !== 'approved' || !charge.chargedAt) {
       return { applied: false };
     }
     const preapproval = await this.billing.getPreapproval(charge.preapprovalId);
     if (charge.amount !== preapproval.amount || charge.currency !== 'COP') {
       this.logger.warn(`Plan charge ${charge.id} does not match its subscription`);
+      return { applied: false };
+    }
+    // Auditoría run-final B2: a redelivered or late charge of a subscription
+    // that was cancelled (by the organization or by a platform decision, both
+    // cancel it at Mercado Pago first) never turns the plan back on. The
+    // charge stays in the log for a refund review.
+    if (preapproval.status !== 'authorized') {
+      await this.recordStaleCharge(preapproval, charge.id, 'preapproval_not_authorized');
       return { applied: false };
     }
     return this.afterApply(
@@ -533,6 +554,99 @@ export class PlanBillingService {
       );
       return false;
     }
+  }
+
+  /** Leaves a charge that must not apply in the log, for a refund review. */
+  private async recordStaleCharge(
+    preapproval: MercadoPagoPreapproval,
+    chargeId: string,
+    reason: string,
+  ): Promise<void> {
+    const ref = parsePlanSubscriptionReference(preapproval.externalReference);
+    if (!ref) return;
+    await this.prisma.withOrgContext(ref.organizationId, (tx) =>
+      this.audit.recordWithTx(tx, {
+        organizationId: ref.organizationId,
+        actorUserId: null,
+        action: 'organization.plan_stale_charge',
+        entityType: 'organization_subscription',
+        entityId: ref.organizationId,
+        metadata: {
+          preapprovalId: preapproval.id,
+          chargeId,
+          amountCop: preapproval.amount,
+          reason,
+        },
+      }),
+    );
+    this.logger.warn(`Plan charge ${chargeId} not applied (${reason}): review a refund`);
+  }
+
+  /**
+   * Auditoría run-final B1: Mercado Pago reversed (refund or chargeback) a
+   * charge of the organization's CURRENT subscription. The period that charge
+   * paid is taken back (the plan ends at the charge date). A refund leaves the
+   * subscription `past_due` (Mercado Pago keeps charging monthly; the usual
+   * grace days apply); a chargeback cancels it, also at Mercado Pago. Once per
+   * charge, always audited.
+   */
+  private async reverseCharge(
+    preapprovalId: string,
+    chargeId: string,
+    paymentStatus: string,
+    chargedAt: Date | null,
+  ): Promise<PlanWebhookOutcome> {
+    const preapproval = await this.billing.getPreapproval(preapprovalId);
+    const ref = parsePlanSubscriptionReference(preapproval.externalReference);
+    if (!ref) return { applied: false };
+    const chargeback = paymentStatus === 'charged_back';
+    const outcome = await this.prisma.withOrgContext(ref.organizationId, async (tx) => {
+      const lockKey = `plan.billing:${ref.organizationId}`;
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+      const already = await tx.auditLog.count({
+        where: {
+          organizationId: ref.organizationId,
+          action: 'organization.plan_payment_reversed',
+          metadata: { path: ['chargeId'], equals: chargeId },
+        },
+      });
+      if (already > 0) return { applied: false, cancel: false };
+      const previous = await tx.organizationSubscription.findUnique({
+        where: { organizationId: ref.organizationId },
+      });
+      const current =
+        previous?.provider === 'mercadopago' && previous.providerReference === preapproval.id;
+      if (current && previous) {
+        const end =
+          chargedAt && previous.currentPeriodEnd && previous.currentPeriodEnd > chargedAt
+            ? chargedAt
+            : previous.currentPeriodEnd;
+        await tx.organizationSubscription.update({
+          where: { organizationId: ref.organizationId },
+          data: {
+            currentPeriodEnd: end,
+            status: chargeback ? 'canceled' : 'past_due',
+          },
+        });
+      }
+      await this.audit.recordWithTx(tx, {
+        organizationId: ref.organizationId,
+        actorUserId: null,
+        action: 'organization.plan_payment_reversed',
+        entityType: 'organization_subscription',
+        entityId: previous?.id ?? ref.organizationId,
+        metadata: {
+          preapprovalId: preapproval.id,
+          chargeId,
+          paymentStatus,
+          currentSubscription: current,
+          plan: previous?.plan ?? null,
+        },
+      });
+      return { applied: current, cancel: chargeback && current };
+    });
+    if (outcome.cancel) await this.cancelAtGateway(preapproval.id, 'chargeback');
+    return { applied: outcome.applied };
   }
 
   /**
@@ -825,6 +939,18 @@ export class PlanBillingService {
       if (status === 'active' && !paidThrough) {
         return this.scheduleDowngrade(tx, ref, preapproval, previous);
       }
+      // Auditoría run-final B2: a charge already applied never applies again
+      // (a redelivery must not undo a later cancellation or manual change).
+      if (chargeId) {
+        const appliedBefore = await tx.auditLog.count({
+          where: {
+            organizationId: ref.organizationId,
+            action: 'organization.plan_changed',
+            metadata: { path: ['chargeId'], equals: chargeId },
+          },
+        });
+        if (appliedBefore > 0) return { applied: false };
+      }
       // A late charge of a subscription this organization already REPLACED
       // (Mercado Pago charged it before processing our cancellation) must not
       // switch the plan back nor cancel the current one. A replaced
@@ -943,6 +1069,7 @@ export class PlanBillingService {
           currentPeriodEnd: row.currentPeriodEnd?.toISOString() ?? null,
           provider: 'mercadopago',
           providerReference: preapproval.id,
+          ...(chargeId ? { chargeId } : {}),
         },
       });
       const replaced =

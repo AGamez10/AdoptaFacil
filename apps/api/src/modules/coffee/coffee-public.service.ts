@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import {
   BadGatewayException,
   ConflictException,
@@ -16,6 +16,7 @@ import {
   COFFEE_ORDER_REFERENCE_PATTERN,
   COFFEE_RESERVATION_MINUTES,
   COFFEE_MAX_UNITS_PER_ORDER,
+  COFFEE_MAX_UNPAID_UNITS_PER_REQUESTER,
   type CoffeeCampaignOption,
   type CoffeeCheckoutInput,
   type CoffeeCheckoutResult,
@@ -71,14 +72,44 @@ async function unitsHeldByOthers(tx: Tx, lotId: string, exceptOrderId?: string):
   return rows[0]?.held ?? 0;
 }
 
-/** Bolsas que un comprador tiene apartadas y sin pagar (reservas vivas). */
+const EMAIL_TAG = '\\+[^@]*@';
+const NON_DIGITS = '\\D';
+const canonicalEmail = (email: string) =>
+  email
+    .trim()
+    .toLowerCase()
+    .replace(/\+[^@]*@/, '@');
+
+/**
+ * Bolsas que un comprador tiene apartadas y sin pagar (reservas vivas). El
+ * correo se compara sin la etiqueta `+algo` y el teléfono solo por sus dígitos,
+ * para que variar la forma de escribirlos no abra otro cupo.
+ */
 async function unitsHeldUnpaidByBuyer(tx: Tx, email: string, phone: string): Promise<number> {
   const rows = await tx.$queryRaw<Array<{ held: number | null }>>(Prisma.sql`
     SELECT COALESCE(sum(quantity), 0)::int AS held FROM coffee_orders
     WHERE status = 'pending' AND reserved_until > now()
-      AND (buyer_email = ${email} OR buyer_phone = ${phone})`);
+      AND (regexp_replace(buyer_email, ${EMAIL_TAG}, '@') = ${canonicalEmail(email)}
+        OR regexp_replace(buyer_phone, ${NON_DIGITS}, '', 'g') = ${phone.replace(/\D/g, '')})`);
   return rows[0]?.held ?? 0;
 }
+
+/** Bolsas de un lote apartadas sin pagar desde la misma conexión (run-final B5). */
+async function unitsHeldUnpaidByRequester(
+  tx: Tx,
+  lotId: string,
+  requesterKey: string,
+): Promise<number> {
+  const rows = await tx.$queryRaw<Array<{ held: number | null }>>(Prisma.sql`
+    SELECT COALESCE(sum(quantity), 0)::int AS held FROM coffee_orders
+    WHERE lot_id = ${lotId}::uuid AND status = 'pending' AND reserved_until > now()
+      AND requester_key = ${requesterKey}`);
+  return rows[0]?.held ?? 0;
+}
+
+/** Clave del solicitante: hash de la IP (nunca la IP en claro). */
+const requesterKeyOf = (ip: string) =>
+  createHash('sha256').update(`coffee-checkout:${ip}`).digest('hex').slice(0, 32);
 
 /**
  * Lo público del café: la página del QR, las campañas que el comprador puede
@@ -157,7 +188,12 @@ export class CoffeePublicService {
     return data;
   }
 
-  async startCheckout(code: string, input: CoffeeCheckoutInput): Promise<CoffeeCheckoutResult> {
+  async startCheckout(
+    code: string,
+    input: CoffeeCheckoutInput,
+    clientIp: string,
+  ): Promise<CoffeeCheckoutResult> {
+    const requesterKey = requesterKeyOf(clientIp);
     if (!this.checkout.isConfigured()) {
       throw new ServiceUnavailableException(
         'El pago en línea del café no está disponible por ahora.',
@@ -206,7 +242,13 @@ export class CoffeePublicService {
         input.buyer.email.trim().toLowerCase(),
         input.buyer.phone.trim(),
       );
-      if (buyerHeld + input.quantity > COFFEE_MAX_UNITS_PER_ORDER) {
+      // run-final B5: el correo y el teléfono los escribe el cliente; la conexión
+      // no. Un mismo origen tampoco acapara el lote cambiando esos datos.
+      const requesterHeld = await unitsHeldUnpaidByRequester(tx, lot.id, requesterKey);
+      if (
+        buyerHeld + input.quantity > COFFEE_MAX_UNITS_PER_ORDER ||
+        requesterHeld + input.quantity > COFFEE_MAX_UNPAID_UNITS_PER_REQUESTER
+      ) {
         throw new ConflictException({
           code: 'HOLD_LIMIT',
           message:
@@ -248,6 +290,7 @@ export class CoffeePublicService {
           buyerEmail: input.buyer.email.trim().toLowerCase(),
           buyerPhone: input.buyer.phone.trim(),
           shippingAddress: input.buyer.address.trim(),
+          requesterKey,
           shippingCity: input.buyer.city.trim(),
           shippingDepartment: input.buyer.department.trim(),
           privacyAcceptedAt: now,

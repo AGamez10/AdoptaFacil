@@ -1099,6 +1099,10 @@ export class AccountingService {
     format: 'csv' | 'xlsx',
   ): Promise<{ filename: string; data: Buffer; contentType: string }> {
     const ref = await this.reports.accountingMonthForSignatureToken(signatureToken);
+    // Mismo candado que los enlaces compartidos: sin plan, el enlace deja de servir.
+    if (!(await this.plans.hasCapability(ref.organizationId, 'accountantPackage'))) {
+      throw new BadRequestException(INVALID_SHARE_LINK);
+    }
     const input = await this.exportInput(ref.organizationId, ref.month, true);
     await this.audit.record({
       organizationId: ref.organizationId,

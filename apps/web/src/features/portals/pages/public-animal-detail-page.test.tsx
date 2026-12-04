@@ -56,7 +56,6 @@ function renderDetail(
         initialEntries={[
           { pathname: options.pathname ?? CANONICAL_PATH, state: options.state ?? null },
         ]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
       >
         <Routes>
           <Route

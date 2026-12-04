@@ -767,7 +767,13 @@ export class AdoptionContractsService {
     `);
     const updated = updatedRows[0];
     if (!updated) {
-      throw new ConflictException('No se pudo registrar la firma (el estado cambió).');
+      // Otra firma entró mientras tanto (run-final B14): no se pisa; se reintenta.
+      if (signatureFileRef && signatureFileRef !== signer.signatureFileRef && !userIdOverride) {
+        await this.storage.deleteObject?.(signatureFileRef).catch(() => undefined);
+      }
+      throw new ConflictException(
+        'No se pudo registrar la firma porque el contrato cambió mientras firmabas. Intenta de nuevo.',
+      );
     }
 
     const organizationId = row.organization_id;

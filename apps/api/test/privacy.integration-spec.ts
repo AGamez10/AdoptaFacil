@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { hashEmail } from '../src/core/notifications/templates/email-compose';
 import { SUPPRESSION_CONFIRMATION } from '../src/modules/privacy/privacy.service';
 import { purgeOrganizations } from './support/cleanup';
 import { LEGAL_ORG, LEGAL_PERSON } from './support/legal';
@@ -116,6 +117,28 @@ describe('Privacy: data-subject access and suppression (Ley 1581)', () => {
         endpoint: `https://fcm.googleapis.com/fcm/send/${randomUUID()}`,
         p256dh: 'k',
         auth: 'a',
+      },
+    });
+    // run-final B16: she volunteers at the shelter (name and email are copied).
+    const opportunity = await admin.volunteerOpportunity.create({
+      data: {
+        organizationId: shelter.orgId,
+        title: 'Paseos de fin de semana',
+        category: 'care',
+        startDate: new Date('2027-01-01T00:00:00Z'),
+        endDate: new Date('2027-02-01T00:00:00Z'),
+        location: 'Medellín',
+      },
+    });
+    await admin.volunteerEnrollment.create({
+      data: {
+        organizationId: shelter.orgId,
+        opportunityId: opportunity.id,
+        volunteerUserId: ana.userId,
+        volunteerName: 'Titular ana',
+        volunteerEmail: ana.email,
+        appliesToStudentService: false,
+        status: 'accepted',
       },
     });
     await post(ana, 'Hoy adopté a Luna y está feliz en casa.');
@@ -255,6 +278,19 @@ describe('Privacy: data-subject access and suppression (Ley 1581)', () => {
       address: null,
     });
     expect(await admin.pushSubscription.count({ where: { userId: ana.userId } })).toBe(0);
+
+    // run-final B16: no organization keeps her contact in the volunteer roster,
+    // and her address is out of every bulk email.
+    const enrollment = await admin.volunteerEnrollment.findFirstOrThrow({
+      where: { volunteerUserId: ana.userId },
+    });
+    expect(enrollment.volunteerName).toBe('Titular suprimido');
+    expect(enrollment.volunteerEmail).not.toBe(ana.email);
+    expect(
+      await admin.emailSuppression.count({
+        where: { emailHash: hashEmail(ana.email), category: 'bulk' },
+      }),
+    ).toBe(1);
 
     // The old e-mail and password no longer sign in.
     await request(server).post('/auth/login').send({ email: ana.email, password }).expect(401);

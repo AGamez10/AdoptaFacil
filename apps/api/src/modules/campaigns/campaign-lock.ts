@@ -62,7 +62,7 @@ export function campaignChanges(
 /**
  * Why a change is not allowed (Spanish, shown to the user), or null.
  *   - A closed or cancelled campaign is final: nothing changes, it is never reopened.
- *   - Once it received money, the goal cannot go down and the category cannot
+ *   - Once it received money (donations or coffee contributions), the goal cannot go down and the category cannot
  *     change (donors gave for THAT goal and THAT purpose). Raising the goal or
  *     extending the deadline stays allowed, and is audited.
  * The database enforces the same rules (trigger `campaigns_lock`).
@@ -70,6 +70,8 @@ export function campaignChanges(
 export function campaignLockProblem(
   existing: LockedCampaignState,
   changes: CampaignChanges,
+  /** Aportes netos del café comprometidos con la campaña (`campaign_has_coffee_commitments`). */
+  hasCoffeeCommitments = false,
 ): string | null {
   if (Object.keys(changes).length === 0) return null;
   if (isFinalCampaignStatus(existing.status)) {
@@ -77,13 +79,14 @@ export function campaignLockProblem(
       ? 'Esta campaña ya finalizó: no se puede reabrir ni modificar. Si necesitas recaudar más, crea una campaña nueva.'
       : 'Esta campaña fue cancelada: no se puede reabrir ni modificar. Si necesitas recaudar, crea una campaña nueva.';
   }
-  if (existing.raisedAmount > 0) {
+  if (existing.raisedAmount > 0 || hasCoffeeCommitments) {
+    const what = existing.raisedAmount > 0 ? 'donaciones' : 'aportes de compras de café';
     const goal = changes.goalAmount;
     if (goal && Number(goal.to) < Number(goal.from)) {
-      return 'Esta campaña ya recibió donaciones: su meta no se puede bajar.';
+      return `Esta campaña ya recibió ${what}: su meta no se puede bajar.`;
     }
     if (changes.category) {
-      return 'Esta campaña ya recibió donaciones: su categoría no se puede cambiar.';
+      return `Esta campaña ya recibió ${what}: su categoría no se puede cambiar.`;
     }
   }
   return null;

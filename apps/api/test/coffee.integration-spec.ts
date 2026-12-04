@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
+import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { totpAt } from '../src/core/auth/mfa/totp';
@@ -373,6 +374,38 @@ describe('Café: lotes con QR, checkout con stock y aporte a la campaña elegida
     expect(samePhone.body.code).toBe('HOLD_LIMIT');
   });
 
+  it('run-final B5: cambiar correo y teléfono no abre otro cupo desde la misma conexión', async () => {
+    // El tope de 10 checkouts por IP cada 10 minutos no es lo que se prueba aquí.
+    (app.get(ThrottlerStorage, { strict: false }) as ThrottlerStorageService).storage.clear();
+    await as(lead1).patch(`/platform/coffee/lots/${lotId}`, { stockUnits: 33 }).expect(204);
+    const fresh = () => ({
+      ...buyer,
+      email: `rota-${randomUUID()}@test.local`,
+      phone: `+57 31${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`,
+    });
+    // El mismo comprador (3 bolsas apartadas) con el correo etiquetado o el teléfono
+    // escrito de otra forma sigue siendo el mismo: 3 + 8 > 10.
+    for (const variant of [
+      { email: buyer.email.replace('@', '+otra@'), phone: '+57 999 0000' },
+      { email: `otro-${randomUUID()}@test.local`, phone: '573001234567' },
+    ]) {
+      const same = await checkout({ quantity: 8, buyer: { ...buyer, ...variant } }).expect(409);
+      expect(same.body.code).toBe('HOLD_LIMIT');
+    }
+    // Esta conexión ya tiene 3 bolsas apartadas (prueba anterior): 3 + 10 + 7 = 20.
+    const a = await checkout({ quantity: 10, buyer: fresh() }).expect(201);
+    const b = await checkout({ quantity: 7, buyer: fresh() }).expect(201);
+    const capped = await checkout({ quantity: 1, buyer: fresh() }).expect(409);
+    expect(capped.body.code).toBe('HOLD_LIMIT');
+
+    // Se liberan estas reservas para no tocar el resto del flujo.
+    await admin.coffeeOrder.updateMany({
+      where: { reference: { in: [a.body.reference, b.body.reference] } },
+      data: { status: 'expired' },
+    });
+    await as(lead1).patch(`/platform/coffee/lots/${lotId}`, { stockUnits: 3 }).expect(204);
+  });
+
   it('si la campaña elegida se cerró, se pide elegir otra', async () => {
     await admin.campaign.update({ where: { id: campaignC }, data: { status: 'closed' } });
     const res = await checkout({ campaignId: campaignC }).expect(409);
@@ -528,6 +561,45 @@ describe('Café: lotes con QR, checkout con stock y aporte a la campaña elegida
         evidence: 'Transferencia 123',
       })
       .expect(204);
+    // run-final B6: con aportes del café (y sin donaciones) la meta no baja ni cambia la categoría.
+    const lowered = await request(server)
+      .patch(`/campaigns/${campaignB}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ goalAmount: 100_000 })
+      .expect(409);
+    expect(lowered.body.message).toContain('aportes de compras de café');
+    await request(server)
+      .patch(`/campaigns/${campaignB}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ category: 'food' })
+      .expect(409);
+    await request(server)
+      .patch(`/campaigns/${campaignA}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ goalAmount: 400_000 })
+      .expect(200);
+    // El trigger es la segunda línea: ni un UPDATE directo lo salta.
+    await expect(
+      admin.$executeRaw`UPDATE campaigns SET goal_amount = 1000 WHERE id = ${campaignB}::uuid`,
+    ).rejects.toThrow(/goal cannot be lowered/);
+    // run-final B7: nada más allá de lo comprometido, ni correcciones bajo cero.
+    const over = await as(lead1)
+      .post('/platform/coffee/deliveries', {
+        campaignId: campaignB,
+        amountCop: 1,
+        deliveredOn: '2026-11-08',
+        evidence: 'Transferencia 124',
+      })
+      .expect(409);
+    expect(over.body.message).toContain('Solo quedan 0 COP');
+    await as(lead1)
+      .post('/platform/coffee/deliveries', {
+        campaignId: campaignB,
+        amountCop: -4_401,
+        deliveredOn: '2026-11-08',
+        evidence: 'Corrección',
+      })
+      .expect(409);
 
     const dash = await as(lead1).get('/platform/coffee').expect(200);
     expect(dash.body.campaigns).toEqual([

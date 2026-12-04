@@ -33,10 +33,7 @@ export function renderShell({
 }: RenderShellOptions = {}): RenderResult {
   return render(
     <AppProviders session={session} transparency={transparency} capabilities={capabilities}>
-      <MemoryRouter
-        initialEntries={[route]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={[route]}>
         <AppRoutes />
       </MemoryRouter>
     </AppProviders>,

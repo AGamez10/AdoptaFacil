@@ -86,6 +86,8 @@ model CoffeeOrder {
   buyerEmail             String    @map("buyer_email")
   buyerPhone             String    @map("buyer_phone")
   shippingAddress        String    @map("shipping_address")
+  /// Hash de la IP de quien apartó (tope de apartados sin pagar, run-final B5).
+  requesterKey           String?   @map("requester_key")
   shippingCity           String    @map("shipping_city")
   shippingDepartment     String    @map("shipping_department")
   privacyAcceptedAt      DateTime  @map("privacy_accepted_at")

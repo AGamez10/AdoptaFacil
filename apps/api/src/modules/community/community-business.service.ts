@@ -387,7 +387,30 @@ export class CommunityBusinessService {
       await this.assertCanManage(actor, tx);
       const existing = await tx.businessBenefit.findUnique({ where: { id } });
       if (!existing) throw new NotFoundException('Benefit not found');
-      if (input.active === true && !existing.active) {
+      const data: Prisma.BusinessBenefitUpdateInput = {};
+      if (input.title !== undefined) data.title = input.title;
+      if (input.description !== undefined) data.description = input.description;
+      if (input.terms !== undefined) data.terms = input.terms;
+      if (input.validUntil !== undefined) {
+        data.validUntil = input.validUntil ? new Date(`${input.validUntil}T00:00:00.000Z`) : null;
+      }
+      if (input.active !== undefined) data.active = input.active;
+      // El tope cuenta los beneficios activos en revisión o aprobados. Editar el
+      // contenido devuelve el beneficio a revisión (trigger), así que uno rechazado
+      // u oculto que se edita vuelve a contar (run-final B15), igual que uno que se
+      // reactiva.
+      const validUntil =
+        data.validUntil === undefined ? existing.validUntil : (data.validUntil as Date | null);
+      const contentChanged =
+        (input.title !== undefined && input.title !== existing.title) ||
+        (input.description !== undefined && input.description !== existing.description) ||
+        (input.terms !== undefined && input.terms !== existing.terms) ||
+        (validUntil?.getTime() ?? null) !== (existing.validUntil?.getTime() ?? null);
+      const isOpen = (status: string) => status === 'pending' || status === 'approved';
+      const wasOpen = existing.active && isOpen(existing.status);
+      const willBeOpen =
+        (input.active ?? existing.active) && (contentChanged || isOpen(existing.status));
+      if (willBeOpen && !wasOpen) {
         await lockBenefitCap(tx, organizationId);
         const open = await tx.businessBenefit.count({
           where: { status: { in: ['pending', 'approved'] }, active: true, id: { not: id } },
@@ -398,14 +421,6 @@ export class CommunityBusinessService {
           );
         }
       }
-      const data: Prisma.BusinessBenefitUpdateInput = {};
-      if (input.title !== undefined) data.title = input.title;
-      if (input.description !== undefined) data.description = input.description;
-      if (input.terms !== undefined) data.terms = input.terms;
-      if (input.validUntil !== undefined) {
-        data.validUntil = input.validUntil ? new Date(`${input.validUntil}T00:00:00.000Z`) : null;
-      }
-      if (input.active !== undefined) data.active = input.active;
       const row = await tx.businessBenefit.update({ where: { id }, data });
       await this.audit.recordWithTx(tx, {
         organizationId,

@@ -139,7 +139,12 @@ export class CampaignsService {
         throw new NotFoundException('Campaign not found');
       }
       const changes = campaignChanges(existing, input);
-      const problem = campaignLockProblem(existing, changes);
+      const touchesLock = Boolean(changes.category || changes.goalAmount);
+      const coffee = touchesLock
+        ? await tx.$queryRaw<Array<{ committed: boolean }>>`
+            SELECT campaign_has_coffee_commitments(${id}::uuid) AS committed`
+        : [];
+      const problem = campaignLockProblem(existing, changes, coffee[0]?.committed === true);
       if (problem) {
         return { rejected: { problem, status: existing.status, fields: Object.keys(changes) } };
       }
