@@ -350,6 +350,7 @@ export class AuthService {
         // were subscribed to push notices are dropped too: they may be the
         // previous holder's, and would keep receiving this person's notices.
         const passwordHash = await this.passwords.hash(randomBytes(32).toString('hex'));
+        let reclaim: { invitationsRevoked: number; mercadopagoDisconnected: boolean } | null = null;
         await this.prisma.withOrgContext(existing.organizationId, async (tx) => {
           await tx.authCredential.update({
             where: { id: existing.id },
@@ -368,6 +369,30 @@ export class AuthService {
             where: { userId: existing.userId, usedAt: null },
             data: { usedAt: new Date() },
           });
+          // Run-final V3: if this mailbox was NEVER proven before, whoever held
+          // the account may have planted authority in the organization. What
+          // can move money or bring people in is reset: pending invitations
+          // are revoked and the Mercado Pago connection is removed (the owner
+          // reconnects their own account in a minute). Team members stay and
+          // are listed in Organización → Equipo for the owner to review.
+          if (!existing.emailVerifiedAt && existing.accountType === 'organization') {
+            const now = new Date();
+            const invitations = await tx.organizationInvitation.updateMany({
+              where: {
+                organizationId: existing.organizationId,
+                acceptedAt: null,
+                revokedAt: null,
+              },
+              data: { revokedAt: now },
+            });
+            const connection = await tx.organizationMercadoPagoConnection.deleteMany({
+              where: { organizationId: existing.organizationId },
+            });
+            reclaim = {
+              invitationsRevoked: invitations.count,
+              mercadopagoDisconnected: connection.count > 0,
+            };
+          }
         });
         await this.audit.record({
           organizationId: existing.organizationId,
@@ -375,7 +400,11 @@ export class AuthService {
           action: 'auth.google_linked',
           entityType: 'user',
           entityId: existing.userId,
-          metadata: { previousProvider: existing.authProvider, passwordInvalidated: true },
+          metadata: {
+            previousProvider: existing.authProvider,
+            passwordInvalidated: true,
+            ...(reclaim ? { unverifiedReclaim: reclaim } : {}),
+          },
         });
       }
       const accountType = existing.accountType as AccountType;

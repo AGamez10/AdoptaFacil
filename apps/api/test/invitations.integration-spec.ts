@@ -344,6 +344,71 @@ describe('Member invitations (R2-3, AF-017)', () => {
     expect(await admin.authCredential.count({ where: { email: inv.email } })).toBe(0);
   });
 
+  it('run-final V3: Google reclaiming a never-verified org account resets invitations and Mercado Pago', async () => {
+    const plant = async (orgId: string) => {
+      await admin.organizationMercadoPagoConnection.create({
+        data: {
+          organizationId: orgId,
+          mpUserId: String(Date.now()) + String(Math.floor(Math.random() * 1000)),
+          accessTokenEnc: 'x',
+          liveMode: true,
+          expiresAt: new Date(Date.now() + 86_400_000),
+        },
+      });
+    };
+    const emailOf = async (actor: Actor) =>
+      (await admin.authCredential.findUniqueOrThrow({ where: { userId: actor.userId } })).email;
+
+    // Someone registered the foundation's address (never proven), invited a
+    // co-owner and connected a Mercado Pago account.
+    const squatted = await registerOrg('Refugio Ocupado');
+    const pending = await invite(squatted, `planted-${randomUUID()}@test.local`, Role.Owner).expect(
+      201,
+    );
+    await plant(squatted.orgId);
+    await request(server)
+      .post('/auth/google')
+      .send({ idToken: `fake:${await emailOf(squatted)}:Dueña Real` })
+      .expect(200);
+    const invitation = await admin.organizationInvitation.findUniqueOrThrow({
+      where: { id: pending.body.id },
+    });
+    expect(invitation.revokedAt).not.toBeNull();
+    expect(
+      await admin.organizationMercadoPagoConnection.count({
+        where: { organizationId: squatted.orgId },
+      }),
+    ).toBe(0);
+    const audit = await admin.auditLog.findFirst({
+      where: { organizationId: squatted.orgId, action: 'auth.google_linked' },
+    });
+    expect(audit?.metadata).toMatchObject({
+      unverifiedReclaim: { invitationsRevoked: 1, mercadopagoDisconnected: true },
+    });
+
+    // Control: an owner who already proved the mailbox keeps everything.
+    const proven = await registerOrg('Refugio Verificado');
+    await admin.authCredential.update({
+      where: { userId: proven.userId },
+      data: { emailVerifiedAt: new Date() },
+    });
+    const kept = await invite(proven, `kept-${randomUUID()}@test.local`, Role.Operator).expect(201);
+    await plant(proven.orgId);
+    await request(server)
+      .post('/auth/google')
+      .send({ idToken: `fake:${await emailOf(proven)}:Dueño` })
+      .expect(200);
+    expect(
+      (await admin.organizationInvitation.findUniqueOrThrow({ where: { id: kept.body.id } }))
+        .revokedAt,
+    ).toBeNull();
+    expect(
+      await admin.organizationMercadoPagoConnection.count({
+        where: { organizationId: proven.orgId },
+      }),
+    ).toBe(1);
+  });
+
   it('a new password must meet the policy (12 characters)', async () => {
     const inv = await invited();
     await accept(inv.token, { password: 'corta' }).expect(400);
