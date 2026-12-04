@@ -18,9 +18,11 @@ const COFFEE_CODE = 'abcd2345';
 
 /** Matchers de Caddy que mandan una ruta a la API (no a la web). */
 function caddyApiMatchers(): RegExp[] {
-  return [...caddyfile.matchAll(/^\s*@\w+\s+path_regexp\s+(\S+)\s*$/gm)].map(
-    (m) => new RegExp(m[1]),
-  );
+  // Se omiten los matchers cuyo `handle` solo responde (el de la pregunta de
+  // on-demand TLS da 403, run-final V4). `(?i)` de Go = bandera i.
+  return [...caddyfile.matchAll(/^\s*@(\w+)\s+path_regexp\s+(\S+)\s*$/gm)]
+    .filter((m) => !new RegExp(`handle @${m[1]} \\{\\s*respond\\b`).test(caddyfile))
+    .map((m) => (m[2].startsWith('(?i)') ? new RegExp(m[2].slice(4), 'i') : new RegExp(m[2])));
 }
 
 describe('enlaces cortos: un dueño por prefijo', () => {
