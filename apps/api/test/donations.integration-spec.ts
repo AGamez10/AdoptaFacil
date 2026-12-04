@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
+import { getStorageToken } from '@nestjs/throttler';
 import { computeBreakdown } from '@adoptafacil/contracts';
 import { AppModule } from '../src/app.module';
 import { purgeOrganizations } from './support/cleanup';
@@ -347,5 +348,18 @@ describe('Donations (M05: donate + breakdown + receipt)', () => {
         data: { formalizationState: 'formalizada' },
       });
     }
+  });
+
+  it('run-final B4: POST /donations has a per-client budget (20 per 10 minutes)', async () => {
+    const storage = app.get<{ storage?: Map<string, unknown> }>(getStorageToken(), {
+      strict: false,
+    });
+    storage?.storage?.clear();
+    // Bodies that fail validation still spend the budget: no order is created.
+    for (let i = 0; i < 20; i += 1) {
+      await request(server).post('/donations').send({}).expect(400);
+    }
+    await request(server).post('/donations').send({}).expect(429);
+    storage?.storage?.clear();
   });
 });

@@ -12,6 +12,7 @@ import type { CollectionResult, PaymentPort } from '@adoptafacil/contracts';
 import type { Env } from '../../config/env.validation';
 import { PAYMENT_PORT } from '../../core/payments/payment.port';
 import { MercadoPagoConnectionsService } from '../payments/mercadopago-connections.service';
+import { OrganizationCollectionEligibilityService } from '../payments/organization-collection-eligibility.service';
 
 export interface SponsorshipCheckoutInput {
   organizationId: string;
@@ -29,6 +30,10 @@ export interface SponsorshipCheckoutInput {
 export const SPONSORSHIP_NO_COLLECTOR_MESSAGE =
   'Esta organización todavía no recibe pagos en línea. Podrás apadrinar en cuanto conecte su cuenta de Mercado Pago.';
 
+/** Shown when the organization is not approved/formalized (or was suspended). */
+export const SPONSORSHIP_ORG_NOT_COLLECTING_MESSAGE =
+  'Esta organización no puede recibir pagos en línea por ahora.';
+
 /**
  * Opens the checkout of ONE sponsorship billing attempt (first month, "Pagar
  * este mes" or the recovery after a suspension). PAY-001 / ADR-PAG-003: the
@@ -44,12 +49,19 @@ export class SponsorshipCheckoutService {
   constructor(
     @Inject(PAYMENT_PORT) private readonly payments: PaymentPort,
     config: ConfigService<Env, true>,
+    private readonly collectionEligibility: OrganizationCollectionEligibilityService,
     @Optional() private readonly connections?: MercadoPagoConnectionsService,
   ) {
     this.requiresCollector = config.get('PAYMENT_DRIVER', { infer: true }) === 'mercadopago';
   }
 
   async open(input: SponsorshipCheckoutInput): Promise<CollectionResult> {
+    // Same rule as donations (P1-2, run-final M1): only an approved and
+    // formalized organization opens a charge. Every sponsorship charge (first
+    // month, "Pagar este mes", recovery retry) goes through here.
+    if (!(await this.collectionEligibility.mayCollect(input.organizationId))) {
+      throw new ConflictException(SPONSORSHIP_ORG_NOT_COLLECTING_MESSAGE);
+    }
     const mercadopagoCollector = this.requiresCollector
       ? await this.connections?.resolveCollector(input.organizationId)
       : undefined;

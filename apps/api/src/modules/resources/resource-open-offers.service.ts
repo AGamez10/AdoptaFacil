@@ -321,6 +321,17 @@ export class ResourceOpenOffersService {
     input: ClaimResourceOpenOfferInput,
   ): Promise<ClaimResourceOpenOfferResult> {
     const organizationId = this.requireOrgId();
+    // Run-final M4: solo una organización aprobada por la plataforma toma lo
+    // que ofrecen las personas (la función SQL lo vuelve a exigir).
+    const org = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { status: true },
+    });
+    if (org?.status !== 'approved') {
+      throw new ForbiddenException(
+        'Podrás tomar ofrecimientos cuando la plataforma apruebe tu organización.',
+      );
+    }
     const rows = await this.prisma.$queryRaw<ClaimSqlRow[]>(
       Prisma.sql`SELECT * FROM claim_resource_open_offer(${openOfferId}::uuid, ${organizationId}::uuid, ${input.needId ?? null}::uuid, ${input.needTitle ?? null}::text)`,
     );

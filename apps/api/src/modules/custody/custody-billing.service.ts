@@ -275,6 +275,11 @@ export class CustodyBillingService {
           cancelReason: reason,
         },
       });
+      // Un cobro anulado no deja un enlace público capaz de cobrar (run-final M2).
+      await tx.custodyPaymentLink.updateMany({
+        where: { organizationId, chargeId: id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
       await this.core.recordEvent(tx, {
         animalId: row.animalId,
         type: 'charge_cancelled',
@@ -626,6 +631,16 @@ export class CustodyBillingService {
       throw new NotFoundException('Pago no encontrado.');
     }
     if (payment.voidedAt) throw new ConflictException('Este pago ya está anulado.');
+    // Run-final M2: lo que Mercado Pago confirmó solo sale de los libros por
+    // Mercado Pago (devolución o contracargo, que llega firmado y pasa por
+    // reverse()). Anularlo a mano dejaba el enlace vivo y el cobro abierto
+    // otra vez: el mismo cobro se pagaba dos veces y los libros ya no cuadraban
+    // con Mercado Pago.
+    if (!args.online && payment.method === 'mercadopago') {
+      throw new ConflictException(
+        'Este pago llegó por Mercado Pago: devuélvelo desde Mercado Pago y el sistema lo anulará al recibir el aviso.',
+      );
+    }
     await tx.custodyPayment.update({
       where: { id: paymentId },
       data: { voidedAt: new Date(), voidedByUserId: actorUserId, voidReason: reason },

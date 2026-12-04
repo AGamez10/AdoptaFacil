@@ -648,6 +648,7 @@ export class AdoptionContractsService {
     let userIdOverride: string | undefined;
     let signatureFileRef: string | undefined;
     let signatureHash: string | undefined;
+    let emailOverride: string | undefined;
 
     if (signer.role === 'organization_representative') {
       const repSigner = await this.legalRepresentatives.getCurrentSignerForOrg(
@@ -670,11 +671,16 @@ export class AdoptionContractsService {
       }
       fullNameOverride = repSigner.fullName;
       userIdOverride = actor.id;
+      emailOverride = actor.email;
       if (signer.userId !== actor.id) {
         // The draft was generated under a previous representative: it now
         // names the current one before they sign it (still a draft, unsigned).
         const reassigned = signers.map((s) =>
-          s.id === signer.id ? { ...s, userId: actor.id, fullName: repSigner.fullName } : s,
+          // Run-final M6: also the e-mail, or the sealed copy would go to the
+          // previous representative (who may no longer be in the organization).
+          s.id === signer.id
+            ? { ...s, userId: actor.id, fullName: repSigner.fullName, email: actor.email }
+            : s,
         );
         await this.prisma.withOrgContext(row.organization_id, (tx) =>
           tx.adoptionContract.updateMany({
@@ -739,6 +745,7 @@ export class AdoptionContractsService {
             ...s,
             fullName: fullNameOverride ?? s.fullName,
             userId: userIdOverride ?? s.userId,
+            email: emailOverride ?? s.email,
             signedAt: result.signedAt,
             signatureId: result.signatureId,
             signatureFileRef: signatureFileRef ?? s.signatureFileRef,

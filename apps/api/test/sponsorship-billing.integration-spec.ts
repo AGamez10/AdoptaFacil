@@ -13,6 +13,7 @@ import { PAYMENT_PORT } from '../src/core/payments/payment.port';
 import { SponsorshipBillingService } from '../src/modules/sponsorships/sponsorship-billing.service';
 import { SponsorshipPaymentPollerService } from '../src/modules/sponsorships/sponsorship-payment-poller.service';
 import { purgeOrganizations } from './support/cleanup';
+import { approveTestOrganization, formalizeTestOrganization } from './support/organization-status';
 import { completeTestProfile } from './support/profile';
 import { LEGAL_PERSON, LEGAL_ORG } from './support/legal';
 
@@ -74,6 +75,9 @@ describe('Sponsorship recurring billing (S-5-REDISEÑO, M07/RF17, T-057)', () =>
         password,
       })
       .expect(201);
+    // Run-final M1: only an approved, formalized organization collects.
+    await approveTestOrganization(admin, res.body.user.organizationId);
+    await formalizeTestOrganization(admin, res.body.user.organizationId);
     orgIds.push(res.body.user.organizationId);
     return {
       token: res.body.tokens.accessToken,

@@ -17,6 +17,7 @@ export class XlsxTooLargeError extends Error {}
 export class XlsxMalformedError extends Error {}
 
 const EOCD_SIG = 0x06054b50;
+const EOCD_SIG_BYTES = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
 const CD_SIG = 0x02014b50;
 const LOCAL_SIG = 0x04034b50;
 
@@ -35,12 +36,33 @@ export function assertXlsxExpandsWithin(
 ): number {
   if (buf.length < 22) throw new XlsxMalformedError('too short');
   const eocd = findEndOfCentralDirectory(buf);
+  const diskNumber = buf.readUInt16LE(eocd + 4);
+  const cdStartDisk = buf.readUInt16LE(eocd + 6);
+  const entriesOnDisk = buf.readUInt16LE(eocd + 8);
   const entries = buf.readUInt16LE(eocd + 10);
   const cdSize = buf.readUInt32LE(eocd + 12);
   const cdOffset = buf.readUInt32LE(eocd + 16);
-  // ZIP64 (sentinels) is never produced for a sheet of this size.
-  if (entries === 0xffff || cdOffset === 0xffffffff || cdSize === 0xffffffff) {
-    throw new XlsxMalformedError('zip64');
+  const commentLen = buf.readUInt16LE(eocd + 20);
+  // ZIP64 is never produced for a sheet of this size. Auditoría run-final M7:
+  // JSZip pasa a ZIP64 (y toma el directorio central de OTRO registro, que
+  // busca por firma) si CUALQUIERA de los seis campos del EOCD es centinela,
+  // incluidos el número de disco (+4), el disco del directorio (+6) y las
+  // entradas en este disco (+8). Se exige un ZIP de un solo disco, sin
+  // centinelas, para que JSZip lea exactamente el directorio que aquí se mide.
+  if (
+    diskNumber !== 0 ||
+    cdStartDisk !== 0 ||
+    entriesOnDisk !== entries ||
+    entries === 0xffff ||
+    cdOffset === 0xffffffff ||
+    cdSize === 0xffffffff
+  ) {
+    throw new XlsxMalformedError('zip64 or multi-disk');
+  }
+  // El EOCD debe ser el último registro: su comentario llega justo al final y
+  // no hay otra firma de EOCD después (JSZip toma la última que encuentra).
+  if (eocd + 22 + commentLen !== buf.length || buf.indexOf(EOCD_SIG_BYTES, eocd + 1) !== -1) {
+    throw new XlsxMalformedError('ambiguous end of central directory');
   }
   if (entries > MAX_ENTRIES) throw new XlsxTooLargeError('too many entries');
   // Auditoría run-4 F1: el conteo del EOCD lo controla quien sube el archivo.

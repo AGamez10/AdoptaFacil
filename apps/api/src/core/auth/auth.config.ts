@@ -16,6 +16,17 @@ export interface AuthConfig {
 
 const DEV_SECRET = 'dev-only-insecure-jwt-secret-change-me';
 
+/** At least 32 characters with some variety, e.g. `openssl rand -hex 32`. */
+export const JWT_SECRET_MIN_LENGTH = 32;
+
+export function assertStrongJwtSecret(secret: string): void {
+  if (secret === DEV_SECRET || secret.length < JWT_SECRET_MIN_LENGTH || new Set(secret).size < 10) {
+    throw new Error(
+      `JWT_SECRET is too weak for production: use at least ${JWT_SECRET_MIN_LENGTH} random characters (openssl rand -hex 32).`,
+    );
+  }
+}
+
 function positiveInt(value: string | undefined, fallback: number): number {
   const n = Number(value);
   return Number.isInteger(n) && n > 0 ? n : fallback;
@@ -27,6 +38,10 @@ export function loadAuthConfig(): AuthConfig {
   if (!jwtSecret) {
     throw new Error('JWT_SECRET must be set in production for the auth module to sign tokens.');
   }
+  // Run-final (endurecimiento de despliegue): en producción la llave que firma
+  // las sesiones debe ser larga y aleatoria. Antes se aceptaba cualquier
+  // cadena no vacía (en local, incluso un solo carácter).
+  if (isProd) assertStrongJwtSecret(jwtSecret);
   return {
     jwtSecret,
     accessTtlSeconds: positiveInt(process.env.JWT_ACCESS_TTL, 15 * 60),

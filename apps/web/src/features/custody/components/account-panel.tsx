@@ -645,7 +645,8 @@ export function ChargeList({
                         Ver comprobante
                       </button>
                     )}
-                    {canManage && !payment.voidedAt && (
+                    {/* Un pago de Mercado Pago se devuelve desde Mercado Pago; el aviso lo anula. */}
+                    {canManage && !payment.voidedAt && payment.method !== 'mercadopago' && (
                       <button
                         type="button"
                         className="text-destructive underline underline-offset-4"
@@ -826,11 +827,7 @@ export function ChargeList({
         open={voiding !== null}
         onClose={() => setVoiding(null)}
         title="Anular el pago"
-        description={
-          voiding?.method === 'mercadopago'
-            ? 'Este pago entró en línea por Mercado Pago. Anularlo aquí NO devuelve el dinero: la devolución se hace desde la cuenta de Mercado Pago de la organización (si la haces allá, AdoptaFácil la registra sola). La constancia se conserva en el historial y el pago queda marcado como anulado.'
-            : 'La constancia ya emitida se conserva en el historial y el pago queda marcado como anulado.'
-        }
+        description="La constancia ya emitida se conserva en el historial y el pago queda marcado como anulado."
         submitLabel="Anular pago"
         onConfirm={async (reason) => {
           if (!voiding) return;
