@@ -1,5 +1,6 @@
 import * as ExcelJS from 'exceljs';
 import { assertXlsxExpandsWithin, XlsxTooLargeError } from './xlsx-guard';
+import { readSheetInSandbox, type SheetCell } from './xlsx-sandbox';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import type {
   AnimalBreed,
@@ -18,7 +19,6 @@ import {
   mapSexLabel,
   mapSizeLabel,
   mapSpeciesLabel,
-  normalizeLabel,
   parseTagsCell,
 } from './bulk-import.schemas';
 
@@ -84,31 +84,6 @@ export class BulkImportService {
     return buffer as unknown as Buffer;
   }
 
-  /** Map the header row to column numbers, ignoring any unrecognized column
-   *  (this is ALSO what keeps a spoofed "organization_id" column from ever
-   *  being read — only known headers are looked up). */
-  private mapColumns(headerRow: ExcelJS.Row): Map<string, number> {
-    const known = new Map(BULK_IMPORT_HEADERS.map((h) => [normalizeLabel(h), h]));
-    const columns = new Map<string, number>();
-    headerRow.eachCell((cell, colNumber) => {
-      const label = known.get(normalizeLabel(cell.value));
-      if (label) {
-        columns.set(label, colNumber);
-      }
-    });
-    return columns;
-  }
-
-  private cellText(row: ExcelJS.Row, columns: Map<string, number>, header: string): unknown {
-    const col = columns.get(header);
-    if (!col) return undefined;
-    const value = row.getCell(col).value;
-    if (value && typeof value === 'object' && 'text' in value) {
-      return (value as { text: string }).text;
-    }
-    return value;
-  }
-
   private parseBirthDate(value: unknown): { iso?: string; invalid: boolean } {
     if (value === undefined || value === null || value === '') {
       return { invalid: false };
@@ -139,41 +114,30 @@ export class BulkImportService {
       );
     }
 
-    const workbook = new ExcelJS.Workbook();
-    try {
-      // Same exceljs/@types-node Buffer type mismatch as generateTemplate().
-      await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
-    } catch {
+    // Run-9 R9-01/R9-02: ExcelJS reads the untrusted file in an isolated
+    // worker with its own small heap (see xlsx-sandbox.ts). Only known
+    // columns come back, so a spoofed "organization_id" column is never read.
+    const sheet = await readSheetInSandbox(buffer);
+    if (sheet.kind === 'too_large') {
+      throw new BadRequestException(
+        'El archivo es demasiado grande una vez descomprimido. Usa la plantilla y máximo ' +
+          `${BULK_IMPORT_MAX_ROWS} filas.`,
+      );
+    }
+    if (sheet.kind === 'invalid') {
       throw new BadRequestException(
         'Archivo no válido. Sube un archivo .xlsx generado con la plantilla.',
       );
     }
-    const sheet = workbook.worksheets[0];
-    if (!sheet) {
+    if (sheet.kind === 'no_sheet') {
       throw new BadRequestException('El archivo no tiene ninguna hoja.');
     }
 
-    const columns = this.mapColumns(sheet.getRow(1));
-    const nameCol = columns.get('Nombre');
-
-    // Only rows with SOMETHING in "Nombre" count as data (trailing blank rows
-    // Excel sometimes keeps around are skipped, not counted or reported).
-    // Run-5 H2: walk only the rows the file really has (`eachRow` skips the
-    // gaps). `rowCount` is the highest row NUMBER, which the XML sets at will:
-    // one `<row r="4000000">` made a loop to it (`getRow` creates every row on
-    // the way) exhaust the API's memory from a 6 KB upload.
-    const dataRowNumbers: number[] = [];
-    sheet.eachRow({ includeEmpty: false }, (row, r) => {
-      if (r < 2) return;
-      const hasName = nameCol ? String(row.getCell(nameCol).value ?? '').trim().length > 0 : false;
-      if (hasName || row.actualCellCount > 0) {
-        dataRowNumbers.push(r);
-      }
-    });
-
-    if (dataRowNumbers.length > BULK_IMPORT_MAX_ROWS) {
+    // Only rows with something in them count (the worker walks the rows the
+    // file really has, run-5 H2, and stops keeping them past the cap).
+    if (sheet.totalRows > BULK_IMPORT_MAX_ROWS) {
       throw new BadRequestException(
-        `El archivo tiene ${dataRowNumbers.length} filas; el máximo permitido por ` +
+        `El archivo tiene ${sheet.totalRows} filas; el máximo permitido por ` +
           `importación es ${BULK_IMPORT_MAX_ROWS}.`,
       );
     }
@@ -190,10 +154,10 @@ export class BulkImportService {
     const errors: BulkImportRowError[] = [];
     let created = 0;
 
-    for (const r of dataRowNumbers) {
-      const row = sheet.getRow(r);
+    for (const { r, cells } of sheet.rows) {
+      const cell = (header: string): SheetCell | undefined => cells[header];
 
-      const speciesLabel = this.cellText(row, columns, 'Especie');
+      const speciesLabel = cell('Especie');
       const species = mapSpeciesLabel(speciesLabel);
       if (!species) {
         errors.push({
@@ -205,7 +169,7 @@ export class BulkImportService {
       }
 
       const { iso: birthDate, invalid: invalidDate } = this.parseBirthDate(
-        this.cellText(row, columns, 'Fecha de nacimiento'),
+        cell('Fecha de nacimiento'),
       );
       if (invalidDate) {
         errors.push({ row: r, field: 'Fecha de nacimiento', message: 'Fecha inválida.' });
@@ -213,14 +177,14 @@ export class BulkImportService {
       }
 
       const candidate = {
-        name: String(this.cellText(row, columns, 'Nombre') ?? '').trim(),
+        name: String(cell('Nombre') ?? '').trim(),
         species,
-        sex: mapSexLabel(this.cellText(row, columns, 'Sexo')) ?? 'unknown',
-        size: mapSizeLabel(this.cellText(row, columns, 'Tamaño')) ?? 'medium',
-        breedName: String(this.cellText(row, columns, 'Raza') ?? '').trim() || undefined,
+        sex: mapSexLabel(cell('Sexo')) ?? 'unknown',
+        size: mapSizeLabel(cell('Tamaño')) ?? 'medium',
+        breedName: String(cell('Raza') ?? '').trim() || undefined,
         birthDate,
-        description: String(this.cellText(row, columns, 'Descripción') ?? '').trim() || undefined,
-        tags: parseTagsCell(this.cellText(row, columns, 'Etiquetas')),
+        description: String(cell('Descripción') ?? '').trim() || undefined,
+        tags: parseTagsCell(cell('Etiquetas')),
       };
 
       const parsed = bulkImportRowSchema.safeParse(candidate);
@@ -283,9 +247,9 @@ export class BulkImportService {
       actorUserId,
       action: 'animal.bulk_import_completed',
       entityType: 'animal_bulk_import',
-      metadata: { totalRows: dataRowNumbers.length, created, failed: errors.length },
+      metadata: { totalRows: sheet.totalRows, created, failed: errors.length },
     });
 
-    return { totalRows: dataRowNumbers.length, created, failed: errors.length, errors };
+    return { totalRows: sheet.totalRows, created, failed: errors.length, errors };
   }
 }

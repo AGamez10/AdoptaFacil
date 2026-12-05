@@ -335,6 +335,39 @@ describe('assertXlsxExpandsWithin (audit run-2 S-05)', () => {
       ).toBe(5011); // 1 cell for the A1 inside OFFSET(…), which ExcelJS takes as a range
     });
 
+    it('run-9 R9-01: a defined-name range with characters around it, or split by a comment, still counts', () => {
+      const book = (inner: string) =>
+        Buffer.from(
+          `<?xml version="1.0"?><workbook><definedNames>${inner}</definedNames></workbook>`,
+        );
+      for (const inner of [
+        '<definedName name="x">Animales!$A$1:$Z$1048576x</definedName>',
+        '<definedName name="x">Animales!x$A$1:$Z$1048576</definedName>',
+        '<definedName name="x">Animales!$A$1:$Z$1048576:$A$1</definedName>',
+        '<definedName name="x"><!-- </definedName> -->Animales!$A$1:$Z$1048576</definedName>',
+        '<definedName name="x">Animales!$A$1:$<!-- -->Z$1048576</definedName>',
+      ]) {
+        expect(() => assertXlsxExpandsWithin(zipWith(book(inner)))).toThrow(XlsxTooLargeError);
+      }
+    });
+
+    it("run-9 R9-02: a <col> past Excel's last column is refused; a full-width one is fine", () => {
+      const sheetWith = (cols: string) =>
+        Buffer.from(`<?xml version="1.0"?><worksheet><cols>${cols}</cols><sheetData/></worksheet>`);
+      for (const cols of [
+        '<col min="1" max="20000000" width="9"/>',
+        "<col min='1' max='16385'/>",
+        '<col min="1" max="&#50;0000000"/>',
+        '<x:col min="1" max="-1"/>',
+      ]) {
+        expect(() => assertXlsxExpandsWithin(zipWith(sheetWith(cols)))).toThrow(XlsxTooLargeError);
+      }
+      expect(() =>
+        assertXlsxExpandsWithin(zipWith(sheetWith('<col min="1" max="16384" width="9"/>'))),
+      ).not.toThrow();
+      expect(expandedRangeCells('<cols><col min="2" max="3"/></cols>')).toBe(0);
+    });
+
     it('run-8 R8-02: the 6 KB defined-name bomb is caught before ExcelJS, a normal one loads', async () => {
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet('Animales');
