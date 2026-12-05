@@ -38,6 +38,11 @@ const RESULT_TOASTS: Record<
     description: 'Cada organización debe conectar su propia cuenta de Mercado Pago.',
     variant: 'destructive',
   },
+  already_connected: {
+    title: 'Tu organización ya tiene otra cuenta de Mercado Pago conectada',
+    description: 'Desconecta la cuenta actual primero si de verdad quieres cambiarla.',
+    variant: 'destructive',
+  },
   error: {
     title: 'No se pudo conectar Mercado Pago',
     description: 'Inténtalo de nuevo en un momento.',

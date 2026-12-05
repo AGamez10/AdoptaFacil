@@ -26,6 +26,10 @@ export interface MercadoPagoOAuthStateClaims {
   bindingHash: string;
   /** Expiry, epoch seconds. */
   exp: number;
+  /** When it was minted, epoch milliseconds (run-7 R7-01): a state minted
+   *  before the actor's sessions were revoked (password reset, Google link,
+   *  removal) is dead, like every token of that time. */
+  iat: number;
 }
 
 /** HttpOnly cookie that binds an authorize URL to the browser that asked for it. */
@@ -53,7 +57,7 @@ export function oauthBindingMatches(
 }
 
 export function sealOAuthState(
-  claims: Omit<MercadoPagoOAuthStateClaims, 'nonce' | 'exp'>,
+  claims: Omit<MercadoPagoOAuthStateClaims, 'nonce' | 'exp' | 'iat'>,
   key: Buffer,
   ttlSeconds: number,
   now: Date = new Date(),
@@ -62,6 +66,7 @@ export function sealOAuthState(
     ...claims,
     nonce: randomBytes(16).toString('hex'),
     exp: Math.floor(now.getTime() / 1000) + ttlSeconds,
+    iat: now.getTime(),
   };
   return encryptSignature(Buffer.from(JSON.stringify(full), 'utf8'), key).toString('base64url');
 }
@@ -89,6 +94,7 @@ export function openOAuthState(
     typeof claims.bindingHash !== 'string' ||
     !/^[0-9a-f]{64}$/.test(claims.bindingHash) ||
     typeof claims.exp !== 'number' ||
+    typeof claims.iat !== 'number' ||
     claims.exp < Math.floor(now.getTime() / 1000)
   ) {
     return null;

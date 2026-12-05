@@ -1,3 +1,4 @@
+import { assertMailboxProven } from '../../core/auth/mailbox-proof';
 import {
   ForbiddenException,
   Inject,
@@ -120,6 +121,7 @@ export class MercadoPagoConnectionsService {
         'Tu organización no puede conectar una cuenta de cobro en este momento.',
       );
     }
+    await assertMailboxProven(this.prisma, actorUserId);
     if (!this.oauth.isConfigured()) {
       throw new ServiceUnavailableException(
         'La conexión con Mercado Pago todavía no está disponible.',
@@ -212,6 +214,22 @@ export class MercadoPagoConnectionsService {
       );
       return 'error';
     }
+    // run-7 R7-01: a state minted before the actor's sessions were revoked
+    // (the real owner recovered the account, or the person was removed) dies
+    // with them; and only a proven mailbox moves money (run-6 R6-01).
+    const credential = await this.prisma.authCredential.findUnique({
+      where: { userId: claims.actorUserId },
+      select: { sessionsRevokedAt: true, emailVerifiedAt: true },
+    });
+    if (
+      !credential?.emailVerifiedAt ||
+      (credential.sessionsRevokedAt && credential.sessionsRevokedAt.getTime() >= claims.iat)
+    ) {
+      this.logger.warn(
+        `Mercado Pago callback for org ${claims.organizationId}: state older than the actor's session revocation or unverified mailbox`,
+      );
+      return 'expired';
+    }
 
     let grant: MercadoPagoTokenGrant;
     try {
@@ -247,8 +265,20 @@ export class MercadoPagoConnectionsService {
       lastError: null,
       connectedByUserId: actorUserId,
     };
+    let replaced = false;
     try {
       await this.prisma.withOrgContext(organizationId, async (tx) => {
+        // run-7 R7-01: an active connection to ANOTHER Mercado Pago account is
+        // never replaced silently; the org disconnects it first, on purpose.
+        // Reconnecting the same account (renewing consent) is fine.
+        const current = await tx.organizationMercadoPagoConnection.findUnique({
+          where: { organizationId },
+          select: { mpUserId: true, status: true },
+        });
+        if (current && current.status === 'active' && current.mpUserId !== grant.userId) {
+          replaced = true;
+          return;
+        }
         await tx.organizationMercadoPagoConnection.upsert({
           where: { organizationId },
           create: { organizationId, ...data },
@@ -276,6 +306,12 @@ export class MercadoPagoConnectionsService {
         `Could not store the Mercado Pago connection for org ${organizationId}: ${(error as Error).message}`,
       );
       return 'error';
+    }
+    if (replaced) {
+      this.logger.warn(
+        `Mercado Pago callback for org ${organizationId} refused: another account is already connected`,
+      );
+      return 'already_connected';
     }
     return 'connected';
   }
