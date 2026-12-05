@@ -163,6 +163,8 @@ const SELF_SERVICE = new Set([
   'POST /adoptions/followups/:id/photo',
   'POST /adoptions/followups/:id/submit',
   'POST /auth/email-verification',
+  // run-5 H1: el enlace solo confirma el correo de la cuenta con la sesión abierta.
+  'POST /auth/email-verification/confirm',
   'POST /auth/mfa/enroll',
   'POST /auth/mfa/enroll/confirm',
   'POST /auth/mfa/verify',
