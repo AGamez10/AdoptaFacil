@@ -150,6 +150,10 @@ model OrganizationProfile {
   /// (`rteValidUntilFrom`). Al vencer sin RUT nuevo aprobado, `rteVigente` pasa
   /// a false y se suspenden solo los certificados con beneficio tributario.
   rteValidUntil      DateTime? @map("rte_valid_until")
+  /// Auditoría run-5 H3: última vez que cambió el NIT, la razón social o el
+  /// nombre (lo fija un trigger). Para volver a Formalizada, el RUT y la Cámara
+  /// deben haberse aprobado DESPUÉS de este momento.
+  legalIdentityChangedAt DateTime? @map("legal_identity_changed_at")
   /// { level, label?, criteria[] } — VerificationLevel contract.
   verificationLevel  Json?     @map("verification_level")
   /// Legal/organizational type (OrganizationType contract, RF01/T-030). Public

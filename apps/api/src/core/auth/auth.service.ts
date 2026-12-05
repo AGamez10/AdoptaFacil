@@ -9,6 +9,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Prisma } from '@prisma/client';
 import {
   type AccountType,
   type AuthenticatedUser,
@@ -36,6 +37,9 @@ import type { RequestUser } from './auth.types';
 import { PasswordService } from './password.service';
 import { buildEmailVerificationLink, buildPasswordResetLink } from './password-reset-link';
 import { TokenService } from './token.service';
+
+/** What a first proof of a never-verified organization mailbox reset. */
+type UnprovenReclaim = { invitationsRevoked: number; mercadopagoDisconnected: boolean };
 
 /** How long a password-reset token stays valid (short-lived, single-use). */
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
@@ -350,7 +354,7 @@ export class AuthService {
         // were subscribed to push notices are dropped too: they may be the
         // previous holder's, and would keep receiving this person's notices.
         const passwordHash = await this.passwords.hash(randomBytes(32).toString('hex'));
-        let reclaim: { invitationsRevoked: number; mercadopagoDisconnected: boolean } | null = null;
+        let reclaim: UnprovenReclaim | null = null;
         await this.prisma.withOrgContext(existing.organizationId, async (tx) => {
           await tx.authCredential.update({
             where: { id: existing.id },
@@ -369,30 +373,8 @@ export class AuthService {
             where: { userId: existing.userId, usedAt: null },
             data: { usedAt: new Date() },
           });
-          // Run-final V3: if this mailbox was NEVER proven before, whoever held
-          // the account may have planted authority in the organization. What
-          // can move money or bring people in is reset: pending invitations
-          // are revoked and the Mercado Pago connection is removed (the owner
-          // reconnects their own account in a minute). Team members stay and
-          // are listed in Organización → Equipo for the owner to review.
-          if (!existing.emailVerifiedAt && existing.accountType === 'organization') {
-            const now = new Date();
-            const invitations = await tx.organizationInvitation.updateMany({
-              where: {
-                organizationId: existing.organizationId,
-                acceptedAt: null,
-                revokedAt: null,
-              },
-              data: { revokedAt: now },
-            });
-            const connection = await tx.organizationMercadoPagoConnection.deleteMany({
-              where: { organizationId: existing.organizationId },
-            });
-            reclaim = {
-              invitationsRevoked: invitations.count,
-              mercadopagoDisconnected: connection.count > 0,
-            };
-          }
+          // Run-final V3: first proof of a never-verified mailbox.
+          reclaim = await this.resetUnprovenAuthority(tx, existing);
         });
         await this.audit.record({
           organizationId: existing.organizationId,
@@ -618,6 +600,10 @@ export class AuthService {
       if (claimed.count !== 1) {
         throw new BadRequestException(INVALID_RESET_TOKEN);
       }
+      // Run-5 H1: opening the reset link is the first proof of this mailbox
+      // when it was never verified, the same as linking Google: whatever the
+      // previous holder planted (pending invitations, Mercado Pago) is reset.
+      const reclaim = await this.resetUnprovenAuthority(tx, credential);
       await tx.authCredential.update({
         where: { userId: credential.userId },
         // RA-01: access tokens issued before the reset stop working at once.
@@ -649,6 +635,7 @@ export class AuthService {
         action: 'password_reset.completed',
         entityType: 'user',
         entityId: credential.userId,
+        ...(reclaim ? { metadata: { unverifiedReclaim: reclaim } } : {}),
       });
     });
     // Never log the token or the new password.
@@ -675,10 +662,20 @@ export class AuthService {
    * single-use link. A missing, expired, used or foreign token gets the same
    * generic error. Verifies only the address the link was sent to.
    */
-  async confirmEmailVerification(token: string): Promise<void> {
+  async confirmEmailVerification(actor: RequestUser, token: string): Promise<void> {
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const record = await this.prisma.emailVerificationToken.findUnique({ where: { tokenHash } });
-    if (!record || record.usedAt || record.expiresAt.getTime() <= Date.now()) {
+    // Run-5 H1: the link only confirms for whoever is signed in to THIS
+    // account. Opened by the real owner of a squatted address (who does not
+    // know the squatter's password), it does nothing: they recover the
+    // account with "Olvidé mi contraseña" or Google, which reset what the
+    // squatter planted. Otherwise the click would vouch for the squatter.
+    if (
+      !record ||
+      record.userId !== actor.id ||
+      record.usedAt ||
+      record.expiresAt.getTime() <= Date.now()
+    ) {
       throw new BadRequestException(INVALID_VERIFICATION_TOKEN);
     }
     const credential = await this.prisma.authCredential.findUnique({
@@ -707,6 +704,35 @@ export class AuthService {
     });
   }
 
+  /**
+   * Run-final V3 / run-5 H1: the FIRST time a never-verified organization
+   * mailbox is proven (Google link or password-reset link), whoever held the
+   * account before may have planted authority in the organization. What can
+   * move money or bring people in is reset: pending invitations are revoked
+   * and the Mercado Pago connection is removed (the owner reconnects their own
+   * account in a minute). Team members stay, listed in Organización → Equipo.
+   * Invited members are verified when they accept (they opened the emailed
+   * invitation), so this only reaches the account that registered the
+   * organization (run-5 H4).
+   */
+  private async resetUnprovenAuthority(
+    tx: Prisma.TransactionClient,
+    credential: { emailVerifiedAt: Date | null; accountType: string; organizationId: string },
+  ): Promise<UnprovenReclaim | null> {
+    if (credential.emailVerifiedAt || credential.accountType !== 'organization') return null;
+    const invitations = await tx.organizationInvitation.updateMany({
+      where: { organizationId: credential.organizationId, acceptedAt: null, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    const connection = await tx.organizationMercadoPagoConnection.deleteMany({
+      where: { organizationId: credential.organizationId },
+    });
+    return {
+      invitationsRevoked: invitations.count,
+      mercadopagoDisconnected: connection.count > 0,
+    };
+  }
+
   /** Best-effort: never fails registration (the owner can ask again). */
   private async sendEmailVerification(
     userId: string,
@@ -733,7 +759,8 @@ export class AuthService {
           'Hola,\n\n' +
           'Abre este enlace para confirmar que este correo es tuyo (caduca en 48 horas):\n\n' +
           `${link}\n\n` +
-          'Si no creaste una cuenta en AdoptaFácil, ignora este correo.',
+          'Si no creaste una cuenta en AdoptaFácil, alguien registró tu correo. Recupérala con ' +
+          '"Olvidé mi contraseña" en la página de inicio de sesión: así la cuenta queda en tus manos.',
       });
     } catch (error) {
       // Never the token, the link or the address in the log.

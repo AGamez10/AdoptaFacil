@@ -237,6 +237,25 @@ describe('Animals bulk import (S2-04B-1, RF07)', () => {
     expect(res.body.message).toMatch(/500/);
   });
 
+  // Run-5 H2: a row NUMBER far down the sheet (`<row r="1500000">`) is a few
+  // bytes in the file, but looping up to it created every row on the way and
+  // exhausted the API's memory. Only the rows that exist are read now.
+  it('run-5 H2: a far sparse row number is read as one row, without walking up to it', async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Animales');
+    sheet.addRow([...BULK_IMPORT_HEADERS]);
+    sheet.getRow(1_500_000).values = ['Lejana', 'Perro', '', '', '', '', '', ''];
+    const buffer = Buffer.from((await workbook.xlsx.writeBuffer()) as unknown as ArrayBuffer);
+    expect(buffer.length).toBeLessThan(16 * 1024);
+
+    const heapBefore = process.memoryUsage().heapUsed;
+    const started = Date.now();
+    const res = await uploadXlsx(owner.token, buffer).expect(201);
+    expect(res.body).toMatchObject({ totalRows: 1, created: 1, failed: 0 });
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(process.memoryUsage().heapUsed - heapBefore).toBeLessThan(150 * 1024 * 1024);
+  });
+
   // Run-2 S-05: a few-KB .xlsx that expands to tens of MB is refused before
   // ExcelJS loads it (it used to exhaust the API's memory).
   it('rejects a compressed "bomb" workbook (400) and creates nothing', async () => {

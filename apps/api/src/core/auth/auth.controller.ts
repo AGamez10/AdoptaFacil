@@ -206,14 +206,19 @@ export class AuthController {
     return this.auth.requestEmailVerification(user);
   }
 
-  /** run-final M5: consume the emailed link (public; generic 400 on any bad token). */
+  /**
+   * run-final M5: consume the emailed link. Run-5 H1: only for the account's
+   * own session (generic 400 on any bad, used or foreign token).
+   */
   @Post('email-verification/confirm')
   @HttpCode(204)
+  @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async confirmEmailVerification(
+    @CurrentUser() user: RequestUser,
     @Body(new ZodValidationPipe(emailVerificationConfirmSchema)) dto: { token: string },
   ): Promise<void> {
-    await this.auth.confirmEmailVerification(dto.token);
+    await this.auth.confirmEmailVerification(user, dto.token);
   }
 
   @Get('me')

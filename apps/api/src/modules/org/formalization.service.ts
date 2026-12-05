@@ -166,7 +166,12 @@ export class FormalizationService {
       // Parametrizable document gate (T-103): a forward step may require certain
       // documents to be Approved & current. The catalog is empty by default
       // (TODO(client) in TRANSITION_REQUIREMENTS), so this is a no-op until seeded.
-      const satisfiedDocuments = await this.documents.satisfiedTypesInTx(tx, organizationId);
+      const satisfiedDocuments = await this.documents.satisfiedTypesInTx(
+        tx,
+        organizationId,
+        new Date(),
+        profile?.legalIdentityChangedAt ?? null,
+      );
       // S-2 (RNF07): the ESAL_RTE gate needs a CONCRETE status here, never
       // `undefined` — otherwise the machine's "absent means ungated" default
       // (meant for pure unit tests) would silently bypass real production

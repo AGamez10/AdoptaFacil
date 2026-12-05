@@ -116,6 +116,12 @@ export class PrivacyService {
       >(Prisma.sql`SELECT privacy_suppress_person(${actor.id}::uuid) AS data`);
       const data = rows[0]?.data;
       if (!data) throw new NotFoundException('Cuenta no encontrada');
+      // run-5 I1: borrar los refresh tokens no basta; el access token vivo
+      // seguiría sirviendo hasta que expire. Este sello lo corta ya.
+      await tx.authCredential.updateMany({
+        where: { userId: actor.id },
+        data: { sessionsRevokedAt: new Date() },
+      });
       return data;
     });
     await this.audit.record({

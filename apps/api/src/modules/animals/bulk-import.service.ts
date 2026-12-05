@@ -158,14 +158,18 @@ export class BulkImportService {
 
     // Only rows with SOMETHING in "Nombre" count as data (trailing blank rows
     // Excel sometimes keeps around are skipped, not counted or reported).
+    // Run-5 H2: walk only the rows the file really has (`eachRow` skips the
+    // gaps). `rowCount` is the highest row NUMBER, which the XML sets at will:
+    // one `<row r="4000000">` made a loop to it (`getRow` creates every row on
+    // the way) exhaust the API's memory from a 6 KB upload.
     const dataRowNumbers: number[] = [];
-    for (let r = 2; r <= sheet.rowCount; r += 1) {
-      const row = sheet.getRow(r);
+    sheet.eachRow({ includeEmpty: false }, (row, r) => {
+      if (r < 2) return;
       const hasName = nameCol ? String(row.getCell(nameCol).value ?? '').trim().length > 0 : false;
       if (hasName || row.actualCellCount > 0) {
         dataRowNumbers.push(r);
       }
-    }
+    });
 
     if (dataRowNumbers.length > BULK_IMPORT_MAX_ROWS) {
       throw new BadRequestException(
