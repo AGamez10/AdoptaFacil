@@ -13,6 +13,15 @@ import { inflateRawSync } from 'node:zlib';
 export const XLSX_MAX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
 const MAX_ENTRIES = 1000;
 
+/**
+ * Run-6 R6-02: ExcelJS turns every cell of a `<mergeCell ref>` and of a
+ * `<dataValidation sqref>` range into an object while loading. One
+ * `<mergeCell ref="A2:Z200000"/>` (a 6 KB upload) is 5 million cells and
+ * exhausts the API's memory. The template has neither; a real sheet of 500
+ * rows stays far below this cap.
+ */
+export const XLSX_MAX_RANGE_CELLS = 20_000;
+
 export class XlsxTooLargeError extends Error {}
 export class XlsxMalformedError extends Error {}
 
@@ -74,6 +83,7 @@ export function assertXlsxExpandsWithin(
   if (cdOffset + cdSize !== eocd) throw new XlsxMalformedError('central directory mismatch');
 
   let total = 0;
+  let rangeCells = 0;
   let seen = 0;
   let p = cdOffset;
   while (p + 4 <= buf.length && buf.readUInt32LE(p) === CD_SIG) {
@@ -97,14 +107,17 @@ export function assertXlsxExpandsWithin(
     if (end > buf.length) throw new XlsxMalformedError('truncated entry');
     const remaining = maxBytes - total;
 
+    let content: Buffer;
     if (method === 0) {
+      content = buf.subarray(start, end);
       total += compressedSize;
     } else if (method === 8) {
       try {
         // +1 so "exactly at the limit" is distinguishable from "over it".
-        total += inflateRawSync(buf.subarray(start, end), {
+        content = inflateRawSync(buf.subarray(start, end), {
           maxOutputLength: remaining + 1,
-        }).length;
+        });
+        total += content.length;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') {
           throw new XlsxTooLargeError('expands over the limit');
@@ -115,9 +128,76 @@ export function assertXlsxExpandsWithin(
       throw new XlsxMalformedError(`unsupported compression ${method}`);
     }
     if (total > maxBytes) throw new XlsxTooLargeError('expands over the limit');
+    // Every entry, whatever its name: the workbook's relationships decide which
+    // part is a sheet, so a sheet can live under any path.
+    rangeCells += expandedRangeCells(content.toString('latin1'));
+    if (rangeCells > XLSX_MAX_RANGE_CELLS) {
+      throw new XlsxTooLargeError('merged or validated ranges over the limit');
+    }
   }
   if (p !== eocd || seen !== entries) {
     throw new XlsxMalformedError('central directory entry count mismatch');
   }
   return total;
+}
+
+/**
+ * Each `[tag, attribute]` pair whose value ExcelJS expands cell by cell. The
+ * attributes are matched with their quotes, so a `>` inside a value never ends
+ * the tag; and every occurrence of the attribute in the tag counts.
+ */
+const RANGE_ATTRIBUTES: ReadonlyArray<readonly [RegExp, RegExp]> = [
+  [
+    /<(?:[\w.-]+:)?mergeCell((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*\/?>/g,
+    /(?:^|\s)ref\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
+  ],
+  [
+    /<(?:[\w.-]+:)?dataValidation((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*\/?>/g,
+    /(?:^|\s)sqref\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
+  ],
+];
+
+/** XML attribute text as the parser sees it (character references decoded). */
+function decodeXmlAttribute(value: string): string {
+  return value
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+}
+
+function columnNumber(letters: string): number {
+  let n = 0;
+  for (const ch of letters.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n;
+}
+
+/** Cells in one `A1` or `A1:B2` reference; anything else counts as unbounded. */
+function cellsInRef(ref: string): number {
+  const m = /^\$?([A-Za-z]{1,3})\$?(\d{1,7})(?::\$?([A-Za-z]{1,3})\$?(\d{1,7}))?$/.exec(ref);
+  if (!m) return Number.POSITIVE_INFINITY;
+  if (!m[3]) return 1;
+  const cols = Math.abs(columnNumber(m[3]) - columnNumber(m[1])) + 1;
+  const rows = Math.abs(Number(m[4]) - Number(m[2])) + 1;
+  return cols * rows;
+}
+
+/** How many cells ExcelJS would create for the merges and validations in `xml`. */
+export function expandedRangeCells(xml: string): number {
+  let cells = 0;
+  for (const [tags, values] of RANGE_ATTRIBUTES) {
+    for (const tag of xml.matchAll(tags)) {
+      for (const match of (tag[1] ?? '').matchAll(values)) {
+        const value = decodeXmlAttribute(match[1] ?? match[2] ?? '').trim();
+        for (const ref of value.split(/\s+/).filter(Boolean)) {
+          cells += cellsInRef(ref);
+          if (cells > XLSX_MAX_RANGE_CELLS) return cells;
+        }
+      }
+    }
+  }
+  return cells;
 }

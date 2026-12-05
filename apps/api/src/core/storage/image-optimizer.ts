@@ -27,8 +27,9 @@ export interface OptimizedImage {
 }
 
 /**
- * Devuelve la imagen recomprimida, o los bytes originales si el tipo no se
- * optimiza o si WebP no sale más pequeño. Devuelve `null` si los bytes no son
+ * Devuelve la imagen recomprimida (en WebP, o en su formato si WebP no sale
+ * más pequeño, siempre sin metadata), o los bytes originales si el tipo no se
+ * optimiza. Devuelve `null` si los bytes no son
  * una imagen decodificable, o si son un GIF por encima de {@link GIF_MAX_PIXELS}:
  * quien llama debe rechazar la subida.
  */
@@ -54,10 +55,24 @@ export async function optimizeImage(
   } catch {
     return null;
   }
-  if (best.length >= buffer.length) {
-    return { buffer, contentType };
+  if (best.length < buffer.length) {
+    return { buffer: best, contentType: 'image/webp' };
   }
-  return { buffer: best, contentType: 'image/webp' };
+  // Run-6 R6-05: WebP did not come out smaller, so the photo keeps its format,
+  // but NEVER its original bytes: they may carry EXIF with the GPS position of
+  // a rescuer's home. Re-encoding in the same format drops every metadata block.
+  try {
+    return { buffer: await reencodeWithoutMetadata(buffer, contentType), contentType };
+  } catch {
+    return null;
+  }
+}
+
+async function reencodeWithoutMetadata(buffer: Buffer, contentType: string): Promise<Buffer> {
+  const image = sharp(buffer, { limitInputPixels: INPUT_PIXEL_LIMIT }).rotate();
+  if (contentType === 'image/png') return image.png().toBuffer();
+  if (contentType === 'image/webp') return image.webp({ quality: 90 }).toBuffer();
+  return image.jpeg({ quality: 90 }).toBuffer();
 }
 
 async function encodeWebp(

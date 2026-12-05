@@ -16,6 +16,24 @@ export async function approveTestOrganization(
     where: { id: organizationId },
     data: { status: 'approved', statusChangedAt: new Date() },
   });
+  // Run-6 R6-01: inviting an Owner/Administrator or connecting Mercado Pago
+  // needs a proven mailbox. An approved organization in a fixture has one;
+  // the unproven-account flows are tested with `unverifyTestMailbox`.
+  await admin.authCredential.updateMany({
+    where: { organizationId, accountType: 'organization', emailVerifiedAt: null },
+    data: { emailVerifiedAt: new Date() },
+  });
+}
+
+/** The organization's registering account goes back to an unproven mailbox. */
+export async function unverifyTestMailbox(
+  admin: PrismaClient,
+  organizationId: string,
+): Promise<void> {
+  await admin.authCredential.updateMany({
+    where: { organizationId, accountType: 'organization' },
+    data: { emailVerifiedAt: null },
+  });
 }
 
 /**

@@ -47,6 +47,11 @@ describe('Org team members (Miembros)', () => {
       })
       .expect(201);
     createdOrgIds.push(res.body.user.organizationId);
+    // Run-6 R6-01: the owner has proven the mailbox (giving a role of power needs it).
+    await admin.authCredential.update({
+      where: { userId: res.body.user.id },
+      data: { emailVerifiedAt: new Date() },
+    });
     return {
       token: res.body.tokens.accessToken,
       userId: res.body.user.id,
@@ -68,7 +73,15 @@ describe('Org team members (Miembros)', () => {
       },
     });
     await admin.authCredential.create({
-      data: { userId, organizationId: orgId, accountType: 'organization', email, passwordHash },
+      data: {
+        userId,
+        organizationId: orgId,
+        accountType: 'organization',
+        email,
+        passwordHash,
+        // Accepting the emailed invitation proves the mailbox (run-5 H4).
+        emailVerifiedAt: new Date(),
+      },
     });
     await admin.userRole.create({ data: { organizationId: orgId, userId, role } });
     const tokens = await app

@@ -39,7 +39,11 @@ import { buildEmailVerificationLink, buildPasswordResetLink } from './password-r
 import { TokenService } from './token.service';
 
 /** What a first proof of a never-verified organization mailbox reset. */
-type UnprovenReclaim = { invitationsRevoked: number; mercadopagoDisconnected: boolean };
+type UnprovenReclaim = {
+  invitationsRevoked: number;
+  mercadopagoDisconnected: boolean;
+  privilegedMembersDemoted: number;
+};
 
 /** How long a password-reset token stays valid (short-lived, single-use). */
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
@@ -717,7 +721,12 @@ export class AuthService {
    */
   private async resetUnprovenAuthority(
     tx: Prisma.TransactionClient,
-    credential: { emailVerifiedAt: Date | null; accountType: string; organizationId: string },
+    credential: {
+      userId: string;
+      emailVerifiedAt: Date | null;
+      accountType: string;
+      organizationId: string;
+    },
   ): Promise<UnprovenReclaim | null> {
     if (credential.emailVerifiedAt || credential.accountType !== 'organization') return null;
     const invitations = await tx.organizationInvitation.updateMany({
@@ -727,9 +736,40 @@ export class AuthService {
     const connection = await tx.organizationMercadoPagoConnection.deleteMany({
       where: { organizationId: credential.organizationId },
     });
+    // Run-6 R6-01: a co-Owner or Administrator who already ACCEPTED could only
+    // have been brought in by the unproven account (R6-01 now blocks that, but
+    // rows from before stay). They lose that authority and their sessions; the
+    // real owner gives it back to whoever deserves it.
+    const planted = await tx.userRole.findMany({
+      where: {
+        organizationId: credential.organizationId,
+        userId: { not: credential.userId },
+        role: { in: [Role.Owner, Role.Administrator] },
+      },
+      select: { userId: true },
+    });
+    const plantedUserIds = [...new Set(planted.map((r) => r.userId))];
+    if (plantedUserIds.length > 0) {
+      await tx.userRole.deleteMany({
+        where: {
+          organizationId: credential.organizationId,
+          userId: { in: plantedUserIds },
+          role: { in: [Role.Owner, Role.Administrator] },
+        },
+      });
+      await tx.memberPermissionGrant.deleteMany({
+        where: { organizationId: credential.organizationId, userId: { in: plantedUserIds } },
+      });
+      await tx.refreshToken.deleteMany({ where: { userId: { in: plantedUserIds } } });
+      await tx.authCredential.updateMany({
+        where: { userId: { in: plantedUserIds } },
+        data: { sessionsRevokedAt: new Date() },
+      });
+    }
     return {
       invitationsRevoked: invitations.count,
       mercadopagoDisconnected: connection.count > 0,
+      privilegedMembersDemoted: plantedUserIds.length,
     };
   }
 

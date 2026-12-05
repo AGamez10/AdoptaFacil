@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
+import sharp from 'sharp';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FollowUpService } from '../src/modules/adoptions/followup.service';
@@ -337,7 +338,10 @@ describe('Adoption follow-up (M04: post-adoption tracking)', () => {
       .get(`/storage/private?key=${encodeURIComponent(photo.storageRef)}`)
       .set('Authorization', `Bearer ${refugeToken}`)
       .expect(200);
-    expect(Buffer.from(downloaded.body).equals(png)).toBe(true);
+    // Stored re-encoded without metadata (run-6 R6-05): same 1×1 PNG image.
+    const stored = Buffer.from(downloaded.body);
+    expect(stored.subarray(0, 8).equals(png.subarray(0, 8))).toBe(true);
+    expect(await sharp(stored).metadata()).toMatchObject({ format: 'png', width: 1, height: 1 });
     await request(server)
       .get(`/storage/public?key=${encodeURIComponent(photo.storageRef)}`)
       .expect((res) => expect(res.status).toBeGreaterThanOrEqual(400));

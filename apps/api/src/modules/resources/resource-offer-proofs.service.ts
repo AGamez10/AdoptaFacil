@@ -1,3 +1,4 @@
+import { PlansService } from '../../core/plans/plans.service';
 import {
   BadRequestException,
   ForbiddenException,
@@ -96,6 +97,7 @@ export class ResourceOfferProofsService {
     private readonly audit: AuditService,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
     config: ConfigService<Env, true>,
+    private readonly plans: PlansService,
   ) {
     this.maxMb = config.get('STORAGE_MAX_FILE_MB', { infer: true });
   }
@@ -145,6 +147,9 @@ export class ResourceOfferProofsService {
       );
     }
 
+    // Run-7 R7-05: the file lands in the RECEIVING organization's storage, so
+    // it counts against that organization's plan like any of its own uploads.
+    await this.plans.assertStorageAvailable(ctx.organization_id, file.size);
     const stored = await this.storage.createUploadTarget({
       organizationId: ctx.organization_id,
       filename: file.originalname,
@@ -153,13 +158,20 @@ export class ResourceOfferProofsService {
     });
     await this.storage.saveObject(stored.key, file.buffer, contentType);
 
-    const rows = await this.prisma.$queryRaw<ProofSqlRow[]>(Prisma.sql`
-      SELECT * FROM add_resource_offer_proof(
-        ${offerId}::uuid, ${actor.id}::uuid, ${stored.key}, ${file.originalname.slice(0, 255)},
-        ${contentType}, ${file.size}::int, ${RESOURCE_OFFER_PROOF_MAX_FILES}::int
-      )
-    `);
-    const row = rows[0];
+    let row: ProofSqlRow | undefined;
+    try {
+      const rows = await this.prisma.$queryRaw<ProofSqlRow[]>(Prisma.sql`
+        SELECT * FROM add_resource_offer_proof(
+          ${offerId}::uuid, ${actor.id}::uuid, ${stored.key}, ${file.originalname.slice(0, 255)},
+          ${contentType}, ${file.size}::int, ${RESOURCE_OFFER_PROOF_MAX_FILES}::int
+        )
+      `);
+      row = rows[0];
+    } finally {
+      // A refused row (the cap was reached by a concurrent upload) never leaves
+      // an orphan object nobody can see nor delete.
+      if (!row) await this.storage.deleteObject?.(stored.key).catch(() => undefined);
+    }
     if (!row) {
       throw new BadRequestException('No se pudo adjuntar la prueba a esta oferta.');
     }

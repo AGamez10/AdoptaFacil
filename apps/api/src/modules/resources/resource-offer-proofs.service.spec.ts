@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { ResourceOfferProofStatus } from '@adoptafacil/contracts';
 import type { AuditService } from '../../core/audit/audit.service';
+import type { PlansService } from '../../core/plans/plans.service';
 import type { StoragePort } from '../../core/storage/storage.port';
 import type { TenantContextService } from '../../core/tenant/tenant-context.service';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -27,6 +28,8 @@ function makeHarness() {
     .fn()
     .mockResolvedValue({ key: `private/${ORG}/k-factura.png`, url: 'u' });
   const saveObject = jest.fn().mockResolvedValue(undefined);
+  const deleteObject = jest.fn().mockResolvedValue(undefined);
+  const assertStorageAvailable = jest.fn().mockResolvedValue(undefined);
   const tx = {
     resourceOffer: { findUnique: jest.fn(), updateMany: jest.fn(), findUniqueOrThrow: jest.fn() },
     resourceOfferProof: { findUnique: jest.fn(), findMany: jest.fn() },
@@ -42,12 +45,24 @@ function makeHarness() {
     {
       createUploadTarget,
       saveObject,
+      deleteObject,
       resolvePublicUrl: jest.fn(),
       readObject: jest.fn(),
     } as unknown as StoragePort,
     { get: () => 15 } as unknown as ConfigService<never, true>,
+    { assertStorageAvailable } as unknown as PlansService,
   );
-  return { service, queryRaw, record, recordWithTx, createUploadTarget, saveObject, tx };
+  return {
+    service,
+    queryRaw,
+    record,
+    recordWithTx,
+    createUploadTarget,
+    saveObject,
+    deleteObject,
+    assertStorageAvailable,
+    tx,
+  };
 }
 
 describe('ResourceOfferProofsService.attach (donante)', () => {
@@ -101,6 +116,32 @@ describe('ResourceOfferProofsService.attach (donante)', () => {
     ]);
     await expect(h.service.attach(DONOR, OFFER, FILE)).rejects.toBeInstanceOf(BadRequestException);
     expect(h.saveObject).not.toHaveBeenCalled();
+  });
+});
+
+describe('run-7 R7-05: pruebas en el almacenamiento de la organización receptora', () => {
+  const ctx = [{ organization_id: ORG, status: 'offered', proof_status: null, proof_count: 4 }];
+
+  it('cuentan en el plan de esa organización: sin cupo, no se guarda nada', async () => {
+    const h = makeHarness();
+    h.queryRaw.mockResolvedValueOnce(ctx);
+    h.assertStorageAvailable.mockRejectedValueOnce(new Error('PLAN_REQUIRED'));
+    await expect(h.service.attach(DONOR, OFFER, FILE)).rejects.toThrow('PLAN_REQUIRED');
+    expect(h.assertStorageAvailable).toHaveBeenCalledWith(ORG, FILE.size);
+    expect(h.saveObject).not.toHaveBeenCalled();
+  });
+
+  it('si la fila se rechaza (tope alcanzado por otra subida) el archivo se borra', async () => {
+    const h = makeHarness();
+    h.queryRaw.mockResolvedValueOnce(ctx).mockResolvedValueOnce([]);
+    await expect(h.service.attach(DONOR, OFFER, FILE)).rejects.toBeInstanceOf(BadRequestException);
+    expect(h.saveObject).toHaveBeenCalled();
+    expect(h.deleteObject).toHaveBeenCalledWith(`private/${ORG}/k-factura.png`);
+
+    const failing = makeHarness();
+    failing.queryRaw.mockResolvedValueOnce(ctx).mockRejectedValueOnce(new Error('db'));
+    await expect(failing.service.attach(DONOR, OFFER, FILE)).rejects.toThrow('db');
+    expect(failing.deleteObject).toHaveBeenCalledWith(`private/${ORG}/k-factura.png`);
   });
 });
 

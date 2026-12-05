@@ -342,6 +342,46 @@ describe('RBAC governance (AF-007, AF-008, AF-009, AF-026, AF-037)', () => {
       ).toBe(1);
     });
 
+    it('run-7 R7-03: an account someone registered first is never made platform staff silently', async () => {
+      const email = `gov-lead-${randomUUID()}@test.local`;
+      const reg = await request(server)
+        .post('/auth/register/person')
+        .send({
+          ...LEGAL_PERSON,
+          displayName: 'Quien llegó antes',
+          email,
+          password: 'clave-del-atacante-1',
+        })
+        .expect(201);
+      createdOrgIds.push(reg.body.user.organizationId);
+      const operatorPassword = 'clave-del-operador-larga-1';
+      const refused = await runSeed({
+        PLATFORM_ADMIN_EMAIL: email,
+        PLATFORM_ADMIN_PASSWORD: operatorPassword,
+      });
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toMatch(/NO es del equipo de plataforma/);
+      expect(await admin.userRole.count({ where: { userId: reg.body.user.id } })).toBe(0);
+
+      // Explicitly promoted: the creator's password and sessions are gone.
+      const promoted = await runSeed(
+        { PLATFORM_ADMIN_EMAIL: email, PLATFORM_ADMIN_PASSWORD: operatorPassword },
+        ['--promote-existing'],
+      );
+      expect(promoted.status).toBe(0);
+      await request(server)
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${reg.body.tokens.accessToken}`)
+        .expect(401);
+      await request(server)
+        .post('/auth/login')
+        .send({ email, password: 'clave-del-atacante-1' })
+        .expect(401);
+      expect(
+        (await admin.authCredential.findUniqueOrThrow({ where: { email } })).sessionsRevokedAt,
+      ).not.toBeNull();
+    });
+
     afterEach(() => {
       process.env.NODE_ENV = originalEnv;
     });

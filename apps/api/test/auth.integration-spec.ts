@@ -95,6 +95,34 @@ describe('Auth endpoints (register/login/refresh/logout)', () => {
     expect(res.body.tokens.refreshToken).toEqual(expect.any(String));
   });
 
+  it('run-7 login CSRF: a form from another site cannot sign this browser in', async () => {
+    // What an HTML <form> on another site can send: no session is issued.
+    const form = await request(server)
+      .post('/auth/login')
+      .type('form')
+      .send({ email: personEmail, password })
+      .expect(415);
+    expect(form.headers['set-cookie']).toBeUndefined();
+    await request(server)
+      .post('/auth/login')
+      .set('Content-Type', 'text/plain')
+      .send(JSON.stringify({ email: personEmail, password }))
+      .expect(415);
+    // A browser that flags the request as cross-site is refused whatever the body.
+    await request(server)
+      .post('/auth/login')
+      .set('Sec-Fetch-Site', 'cross-site')
+      .send({ email: personEmail, password })
+      .expect(403);
+    await request(server)
+      .post('/auth/invitations/accept')
+      .type('form')
+      .send({ token: 'x' })
+      .expect(415);
+    // (The app's own JSON login is covered by the tests around this one; the
+    // login throttle budget is shared, so it is not repeated here.)
+  });
+
   it('rejects login with a wrong password (401)', async () => {
     await request(server)
       .post('/auth/login')

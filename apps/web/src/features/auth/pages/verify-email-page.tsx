@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@adoptafacil/ui';
 import { useApiClient } from '../../../shell/api/api-context';
@@ -6,7 +6,8 @@ import { accessPathWithReturn, useSession } from '../../../shell/auth';
 import { AuthLayout } from '../components/auth-layout';
 import { FormAlert } from '../components/form-alert';
 
-type State = 'idle' | 'confirming' | 'confirmed' | 'invalid' | 'sending' | 'sent' | 'already';
+type State =
+  'idle' | 'confirming' | 'submitting' | 'confirmed' | 'invalid' | 'sending' | 'sent' | 'already';
 
 /**
  * Auditoría run-final M5: confirma que la persona controla el correo de su
@@ -17,23 +18,27 @@ type State = 'idle' | 'confirming' | 'confirmed' | 'invalid' | 'sending' | 'sent
  * Auditoría run-5 H1: el enlace solo confirma con la sesión de ESA cuenta. Si
  * alguien registró este correo sin ser su dueño, quien lo abre sin conocer la
  * contraseña no confirma nada: recupera la cuenta con "Olvidé mi contraseña".
+ *
+ * Auditoría run-7 (CSRF de login): nunca confirma sola. Un sitio ajeno podría
+ * haber abierto sesión en ESTE navegador con la cuenta de otra persona; por eso
+ * se muestra qué cuenta está abierta y solo un clic explícito confirma.
  */
 export function VerifyEmailPage() {
   const client = useApiClient();
-  const { isAuthenticated, status } = useSession();
+  const { isAuthenticated, status, user, signOut } = useSession();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') ?? '';
   const [state, setState] = useState<State>(token ? 'confirming' : 'idle');
-  const started = useRef(false);
 
-  useEffect(() => {
-    if (!token || !isAuthenticated || started.current) return;
-    started.current = true;
-    client
-      .request('/auth/email-verification/confirm', { method: 'POST', json: { token } })
-      .then(() => setState('confirmed'))
-      .catch(() => setState('invalid'));
-  }, [client, token, isAuthenticated]);
+  const confirm = async () => {
+    setState('submitting');
+    try {
+      await client.request('/auth/email-verification/confirm', { method: 'POST', json: { token } });
+      setState('confirmed');
+    } catch {
+      setState('invalid');
+    }
+  };
 
   const resend = async () => {
     setState('sending');
@@ -82,9 +87,24 @@ export function VerifyEmailPage() {
           </p>
         </>
       )}
-      {state === 'confirming' && (!token || status !== 'unauthenticated') && (
-        <p>Confirmando tu correo…</p>
+      {(state === 'confirming' || state === 'submitting') && token && isAuthenticated && (
+        <>
+          <p>
+            Vas a confirmar el correo de la cuenta abierta en este navegador:{' '}
+            <strong>{user?.email ?? 'tu cuenta'}</strong>.
+          </p>
+          <p>Si esa no es tu cuenta, no confirmes: cierra la sesión y entra con la tuya.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" onClick={() => void confirm()} disabled={state === 'submitting'}>
+              Sí, es mi cuenta: confirmar
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void signOut()}>
+              No es mi cuenta: cerrar sesión
+            </Button>
+          </div>
+        </>
       )}
+      {state === 'confirming' && token && status === 'loading' && <p>Cargando tu sesión…</p>}
       {state === 'confirmed' && (
         <FormAlert variant="success">Listo: tu correo quedó confirmado.</FormAlert>
       )}

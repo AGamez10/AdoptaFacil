@@ -1,3 +1,4 @@
+import { assertMailboxProven } from '../../../core/auth/mailbox-proof';
 import {
   BadRequestException,
   ConflictException,
@@ -173,15 +174,20 @@ export class MembersService {
       if (current.length === 1 && current[0] === role) {
         return; // Sin cambios.
       }
+      if (role === Role.Owner || role === Role.Administrator) {
+        await assertMailboxProven(tx, actorUserId);
+      }
       if (current.includes(Role.Owner) && role !== Role.Owner) {
         await this.assertAnotherOwner(tx, organizationId, userId);
       }
-      // Devolverle un cargo a alguien retirado lo vuelve a sumar al equipo.
-      if (plan && current.length === 0) {
-        await this.plans.lockSeats(tx, organizationId);
-        const members = await this.plans.countMembers(tx, organizationId);
-        await this.plans.assertWithinLimit(organizationId, 'members', members + 1, plan);
-      }
+      // Devolverle un cargo a alguien retirado, o uno de equipo a quien solo
+      // firmaba (run-7 R7-04), lo suma al equipo: se mide el antes y el
+      // después, así ninguna ruta salta el cupo del plan.
+      const seatsBefore = plan
+        ? await this.plans
+            .lockSeats(tx, organizationId)
+            .then(() => this.plans.countMembers(tx, organizationId))
+        : 0;
       await tx.userRole.deleteMany({ where: { organizationId, userId, role: { not: role } } });
       // Un permiso expreso va con el cargo para el que se dio: al cambiar de
       // cargo se pierde y, si hace falta, se vuelve a dar.
@@ -191,6 +197,22 @@ export class MembersService {
         create: { organizationId, userId, role },
         update: {},
       });
+      if (plan) {
+        const seatsAfter = await this.plans.countMembers(tx, organizationId);
+        if (seatsAfter > seatsBefore) {
+          // Igual que al invitar: las invitaciones pendientes ya apartan puesto.
+          const pending = await tx.organizationInvitation.count({
+            where: {
+              organizationId,
+              acceptedAt: null,
+              revokedAt: null,
+              expiresAt: { gt: new Date() },
+              signerRole: null,
+            },
+          });
+          await this.plans.assertWithinLimit(organizationId, 'members', seatsAfter + pending, plan);
+        }
+      }
       await this.audit.recordWithTx(tx, {
         organizationId,
         actorUserId,

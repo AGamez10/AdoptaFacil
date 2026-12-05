@@ -208,6 +208,10 @@ export class SignersService {
             where: { id: p.id },
             data: { revokedAt: now, revokedByUserId: actorUserId },
           });
+          // run-7 R7-04: reemplazar es revocar al anterior; pierde el acceso de
+          // lectura y sus sesiones, igual que con revoke().
+          await tx.userRole.deleteMany({ where: { organizationId, userId: p.userId } });
+          await tx.refreshToken.deleteMany({ where: { userId: p.userId } });
           await this.audit.recordWithTx(tx, {
             organizationId,
             actorUserId,

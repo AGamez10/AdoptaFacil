@@ -45,7 +45,7 @@ export interface MercadoPagoConnectStatusView {
 /** Query flag the API adds when it redirects back to the web after OAuth. */
 export const MERCADOPAGO_CONNECT_RESULT_PARAM = 'mercadopago';
 export type MercadoPagoConnectResult =
-  'connected' | 'error' | 'denied' | 'already_linked' | 'expired';
+  'connected' | 'error' | 'denied' | 'already_linked' | 'already_connected' | 'expired';
 
 /**
  * Payment `status` (GET /v1/payments/:id) → our status. Unknown ⇒ `pending`:

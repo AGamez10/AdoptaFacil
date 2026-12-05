@@ -54,15 +54,35 @@ describe('optimizeImage', () => {
     expect(meta.height).toBe(200);
   });
 
-  it('devuelve los bytes originales si WebP no sale más pequeño', async () => {
+  it('si WebP no sale más pequeño conserva el formato, re-codificado', async () => {
     const tiny = await sharp({
       create: { width: 8, height: 8, channels: 3, background: { r: 255, g: 0, b: 0 } },
     })
       .webp({ lossless: true, effort: 6 })
       .toBuffer();
     const result = await optimizeImage(tiny, 'image/webp');
-    expect(result!.buffer).toBe(tiny);
     expect(result!.contentType).toBe('image/webp');
+    expect((await sharp(result!.buffer).metadata()).width).toBe(8);
+  });
+
+  it('run-6 R6-05: nunca guarda el EXIF (GPS) original, aunque WebP no salga más pequeño', async () => {
+    // Noise at a very low JPEG quality: WebP (85–65) always comes out bigger,
+    // which used to store the original bytes, GPS included.
+    const noise = Buffer.alloc(400 * 400 * 3);
+    for (let i = 0; i < noise.length; i += 1) noise[i] = (i * 7919 + (i >> 3) * 104729) % 251;
+    const withGps = await sharp(noise, { raw: { width: 400, height: 400, channels: 3 } })
+      .withExif({
+        IFD0: { Make: 'TelefonoRescatista' },
+        IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '4/1 36/1 0/1' },
+      })
+      .jpeg({ quality: 5 })
+      .toBuffer();
+    expect((await sharp(withGps).metadata()).exif).toBeDefined();
+    const result = await optimizeImage(withGps, 'image/jpeg');
+    expect(result).not.toBeNull();
+    expect(result!.contentType).toBe('image/jpeg');
+    expect((await sharp(result!.buffer).metadata()).exif).toBeUndefined();
+    expect(result!.buffer.includes(Buffer.from('TelefonoRescatista'))).toBe(false);
   });
 
   it('no toca PDF ni video', async () => {

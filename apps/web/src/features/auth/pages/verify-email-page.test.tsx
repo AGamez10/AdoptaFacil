@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderShell } from '../../../test-utils';
 
@@ -30,10 +30,19 @@ describe('VerifyEmailPage (run-final M5)', () => {
       route: '/verificar-correo?token=abc',
       session: { initialStatus: 'authenticated' },
     });
+    // run-7: nothing is confirmed until the person checks the open account.
+    const button = await screen.findByRole('button', { name: 'Sí, es mi cuenta: confirmar' });
+    const confirmsOf = () =>
+      fetchMock.mock.calls.filter(([url]) =>
+        String(url).endsWith('/auth/email-verification/confirm'),
+      );
+    expect(confirmsOf()).toHaveLength(0);
+    expect(
+      screen.getByRole('button', { name: 'No es mi cuenta: cerrar sesión' }),
+    ).toBeInTheDocument();
+    fireEvent.click(button);
     expect(await screen.findByText(/tu correo quedó confirmado/i)).toBeInTheDocument();
-    const confirms = fetchMock.mock.calls.filter(([url]) =>
-      String(url).endsWith('/auth/email-verification/confirm'),
-    );
+    const confirms = confirmsOf();
     expect(confirms).toHaveLength(1);
     expect(JSON.parse(String(confirms[0][1]?.body))).toEqual({ token: 'abc' });
   });
@@ -44,6 +53,7 @@ describe('VerifyEmailPage (run-final M5)', () => {
       route: '/verificar-correo?token=used',
       session: { initialStatus: 'authenticated' },
     });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sí, es mi cuenta: confirmar' }));
     expect(await screen.findByText(/el enlace no es válido o expiró/i)).toBeInTheDocument();
   });
 

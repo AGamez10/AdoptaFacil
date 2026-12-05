@@ -371,6 +371,48 @@ describe('Donations with Mercado Pago (OAuth of the organization, no split)', ()
     expect(res.headers.location).toMatch(/mercadopago=already_linked$/);
   });
 
+  it('run-7 R7-01: a state minted before the sessions were revoked never reconnects, and an active account is never replaced silently', async () => {
+    const before = await admin.organizationMercadoPagoConnection.findUniqueOrThrow({
+      where: { organizationId: orgId },
+    });
+    const ownerId = (
+      await request(server).get('/auth/me').set('Authorization', `Bearer ${orgToken}`)
+    ).body.id as string;
+
+    // Minted while the session was live; then the account's sessions were
+    // revoked (the real owner recovered it, or the person was removed).
+    const stale = await connectUrl(orgToken);
+    await new Promise((r) => setTimeout(r, 5));
+    await admin.authCredential.update({
+      where: { userId: ownerId },
+      data: { sessionsRevokedAt: new Date() },
+    });
+    tokenResponse = { status: 200, body: grant({ user_id: 990000001, access_token: 'APP_USR-x' }) };
+    const late = await request(server)
+      .get(`/org/mercadopago/callback?code=TG-stale&state=${stale.searchParams.get('state')}`)
+      .set('Cookie', stale.cookie)
+      .expect(302);
+    expect(late.headers.location).toMatch(/mercadopago=expired$/);
+    await admin.authCredential.update({
+      where: { userId: ownerId },
+      data: { sessionsRevokedAt: null },
+    });
+
+    // A fresh state for ANOTHER Mercado Pago account while one is active.
+    const other = await connectUrl(orgToken);
+    const res = await request(server)
+      .get(`/org/mercadopago/callback?code=TG-other&state=${other.searchParams.get('state')}`)
+      .set('Cookie', other.cookie)
+      .expect(302);
+    expect(res.headers.location).toMatch(/mercadopago=already_connected$/);
+
+    const after = await admin.organizationMercadoPagoConnection.findUniqueOrThrow({
+      where: { organizationId: orgId },
+    });
+    expect(after.mpUserId).toBe(before.mpUserId);
+    expect(after.accessTokenEnc).toBe(before.accessTokenEnc);
+  });
+
   let reference = '';
   let amountCharged = 0;
   let donationId = '';

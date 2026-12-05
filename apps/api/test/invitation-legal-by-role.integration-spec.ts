@@ -100,6 +100,11 @@ describe('Invitation legal terms by invited role', () => {
       .expect(201);
     createdOrgIds.push(res.body.user.organizationId);
     ownerToken = res.body.tokens.accessToken;
+    // Run-6 R6-01: the owner has proven the mailbox (inviting an Owner needs it).
+    await admin.authCredential.update({
+      where: { userId: res.body.user.id },
+      data: { emailVerifiedAt: new Date() },
+    });
   });
 
   afterAll(async () => {

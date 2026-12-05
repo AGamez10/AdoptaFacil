@@ -54,7 +54,8 @@ describe('Member invitations (R2-3, AF-017)', () => {
   let operator: Actor;
   let otherOwner: Actor;
 
-  async function registerOrg(name: string): Promise<Actor> {
+  /** `verified: false` keeps the registering mailbox unproven (run-6 R6-01). */
+  async function registerOrg(name: string, { verified = true } = {}): Promise<Actor> {
     const res = await request(server)
       .post('/auth/register/organization')
       .send({
@@ -66,6 +67,12 @@ describe('Member invitations (R2-3, AF-017)', () => {
       })
       .expect(201);
     createdOrgIds.push(res.body.user.organizationId);
+    if (verified) {
+      await admin.authCredential.update({
+        where: { userId: res.body.user.id },
+        data: { emailVerifiedAt: new Date() },
+      });
+    }
     return {
       token: res.body.tokens.accessToken,
       userId: res.body.user.id,
@@ -73,7 +80,7 @@ describe('Member invitations (R2-3, AF-017)', () => {
     };
   }
 
-  async function memberOf(orgId: string, role: Role): Promise<Actor> {
+  async function memberOf(orgId: string, role: Role, { verified = true } = {}): Promise<Actor> {
     const userId = randomUUID();
     const email = `inv-member-${randomUUID()}@test.local`;
     const passwordHash = await new PasswordService().hash(password);
@@ -87,7 +94,14 @@ describe('Member invitations (R2-3, AF-017)', () => {
       },
     });
     await admin.authCredential.create({
-      data: { userId, organizationId: orgId, accountType: 'organization', email, passwordHash },
+      data: {
+        userId,
+        organizationId: orgId,
+        accountType: 'organization',
+        email,
+        passwordHash,
+        emailVerifiedAt: verified ? new Date() : null,
+      },
     });
     await admin.userRole.create({ data: { organizationId: orgId, userId, role } });
     const tokens = await app
@@ -112,6 +126,21 @@ describe('Member invitations (R2-3, AF-017)', () => {
     const match = message?.body.match(/\/invitacion#token=([A-Za-z0-9_%-]+)/);
     if (!match) throw new Error(`no invitation link sent to ${email}`);
     return decodeURIComponent(match[1]);
+  }
+
+  /** An Owner invitation the unproven account sent before run-6 R6-01: the
+   *  mailbox is proven only to send it, then goes back to unproven. */
+  async function plantedInvitation(by: Actor, email: string) {
+    await admin.authCredential.update({
+      where: { userId: by.userId },
+      data: { emailVerifiedAt: new Date() },
+    });
+    const res = await invite(by, email, Role.Owner).expect(201);
+    await admin.authCredential.update({
+      where: { userId: by.userId },
+      data: { emailVerifiedAt: null },
+    });
+    return { body: res.body as { id: string }, token: lastTokenFor(email) };
   }
 
   async function invited(role: Role = Role.Operator, by: Actor = owner) {
@@ -363,10 +392,9 @@ describe('Member invitations (R2-3, AF-017)', () => {
 
     // Someone registered the foundation's address (never proven), invited a
     // co-owner and connected a Mercado Pago account.
-    const squatted = await registerOrg('Refugio Ocupado');
-    const pending = await invite(squatted, `planted-${randomUUID()}@test.local`, Role.Owner).expect(
-      201,
-    );
+    // (Run-6 R6-01 now refuses that invitation; the row is planted as legacy.)
+    const squatted = await registerOrg('Refugio Ocupado', { verified: false });
+    const pending = await plantedInvitation(squatted, `planted-${randomUUID()}@test.local`);
     await plant(squatted.orgId);
     await request(server)
       .post('/auth/google')
@@ -390,10 +418,6 @@ describe('Member invitations (R2-3, AF-017)', () => {
 
     // Control: an owner who already proved the mailbox keeps everything.
     const proven = await registerOrg('Refugio Verificado');
-    await admin.authCredential.update({
-      where: { userId: proven.userId },
-      data: { emailVerifiedAt: new Date() },
-    });
     const kept = await invite(proven, `kept-${randomUUID()}@test.local`, Role.Operator).expect(201);
     await plant(proven.orgId);
     await request(server)
@@ -412,13 +436,13 @@ describe('Member invitations (R2-3, AF-017)', () => {
   });
 
   it('run-5 H1: recovering a squatted org with "Olvidé mi contraseña" resets the planted authority too', async () => {
-    const squatted = await registerOrg('Refugio Ocupado por Correo');
+    const squatted = await registerOrg('Refugio Ocupado por Correo', { verified: false });
     const email = (
       await admin.authCredential.findUniqueOrThrow({ where: { userId: squatted.userId } })
     ).email;
     const planted = `planted-owner-${randomUUID()}@test.local`;
-    const pending = await invite(squatted, planted, Role.Owner).expect(201);
-    const plantedToken = lastTokenFor(planted);
+    const pending = await plantedInvitation(squatted, planted);
+    const plantedToken = pending.token;
     await admin.organizationMercadoPagoConnection.create({
       data: {
         organizationId: squatted.orgId,
@@ -467,12 +491,72 @@ describe('Member invitations (R2-3, AF-017)', () => {
     await request(server).post('/auth/login').send({ email, password }).expect(401);
   });
 
+  it('run-6 R6-01: an unproven mailbox cannot bring in an Owner/Administrator nor connect Mercado Pago', async () => {
+    const squatter = await registerOrg('Refugio Sin Probar', { verified: false });
+    for (const role of [Role.Owner, Role.Administrator]) {
+      const res = await invite(squatter, `co-${randomUUID()}@test.local`, role).expect(403);
+      expect(res.body.code).toBe('EMAIL_NOT_VERIFIED');
+    }
+    // A team member with less power can still be invited.
+    await invite(squatter, `op-${randomUUID()}@test.local`, Role.Operator).expect(201);
+    // Nor promote someone already in the team.
+    const member = await memberOf(squatter.orgId, Role.Operator);
+    await request(server)
+      .put(`/org/members/${member.userId}/role`)
+      .set(auth(squatter))
+      .send({ role: Role.Administrator })
+      .expect(403);
+    await request(server).get('/org/mercadopago/connect').set(auth(squatter)).expect(403);
+  });
+
+  it('run-6 R6-01: a planted co-Owner who already ACCEPTED loses that authority when the real owner recovers the account', async () => {
+    const squatted = await registerOrg('Refugio Co-Dueño Plantado', { verified: false });
+    const email = (
+      await admin.authCredential.findUniqueOrThrow({ where: { userId: squatted.userId } })
+    ).email;
+    const coOwner = await memberOf(squatted.orgId, Role.Owner);
+    const coAdmin = await memberOf(squatted.orgId, Role.Administrator);
+    const keeper = await memberOf(squatted.orgId, Role.Operator);
+
+    await request(server).post('/auth/password-reset').send({ email }).expect(202);
+    const start = Date.now();
+    const resetMail = () =>
+      [...notifications.sent]
+        .reverse()
+        .find((m) => m.to === email && /reset-password\?token=/.test(m.body));
+    while (!resetMail() && Date.now() - start < 15_000) await new Promise((r) => setTimeout(r, 50));
+    const resetToken = decodeURIComponent(
+      /reset-password\?token=([\w%-]+)/.exec(resetMail()!.body)![1],
+    );
+    await request(server)
+      .post('/auth/password-reset/confirm')
+      .send({ token: resetToken, password: 'la-clave-de-la-duena-real' })
+      .expect(204);
+
+    // The planted co-Owner and Administrator are out at once and cannot
+    // remove the real owner; the operator keeps their place.
+    await request(server).get('/auth/me').set(auth(coOwner)).expect(401);
+    await request(server).get('/auth/me').set(auth(coAdmin)).expect(401);
+    await request(server).delete(`/org/members/${squatted.userId}`).set(auth(coOwner)).expect(401);
+    const roles = await admin.userRole.findMany({ where: { organizationId: squatted.orgId } });
+    expect(roles.filter((r) => r.role === Role.Owner).map((r) => r.userId)).toEqual([
+      squatted.userId,
+    ]);
+    expect(roles.some((r) => r.userId === keeper.userId)).toBe(true);
+    const audit = await admin.auditLog.findFirst({
+      where: { organizationId: squatted.orgId, action: 'password_reset.completed' },
+    });
+    expect(audit?.metadata).toMatchObject({
+      unverifiedReclaim: { privilegedMembersDemoted: 2 },
+    });
+  });
+
   it('run-5 H4: members who accepted an invitation before email verification existed count as verified', async () => {
     // Legacy state (accepted before 20261203020000): the member opened the
     // emailed invitation, but email_verified_at stayed NULL. The backfill
     // fixes it; a member created by hand without an invitation stays as is.
-    const member = await memberOf(owner.orgId, Role.Operator);
-    const stranger = await memberOf(owner.orgId, Role.Operator);
+    const member = await memberOf(owner.orgId, Role.Operator, { verified: false });
+    const stranger = await memberOf(owner.orgId, Role.Operator, { verified: false });
     const memberEmail = (
       await admin.authCredential.findUniqueOrThrow({ where: { userId: member.userId } })
     ).email;
