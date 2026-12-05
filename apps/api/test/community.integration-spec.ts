@@ -518,6 +518,16 @@ describe('Community (M11, F-8: posts, comments, likes, RBAC, moderation)', () =>
       .set('Authorization', `Bearer ${org.token}`)
       .send({ body: 'x'.repeat(20) })
       .expect(403);
+    // Run-7 R7-07: nor are its comments readable any more, even with its id.
+    // A comment written before the removal is still stored, but not shown.
+    await admin.$executeRaw`
+      INSERT INTO community_comments (id, post_id, author_user_id, author_name, body)
+      VALUES (gen_random_uuid(), ${orgPostId}::uuid, ${person.userId}::uuid, 'Persona', 'Antes del retiro')`;
+    const comments = await request(server)
+      .get(`/community/posts/${orgPostId}/comments`)
+      .set('Authorization', `Bearer ${person.token}`)
+      .expect(200);
+    expect(comments.body).toMatchObject({ items: [], total: 0 });
   });
 
   it('the moderation queue shows the removed post (any status)', async () => {
