@@ -7,5 +7,17 @@ https:// {
 	tls {
 		on_demand
 	}
+	# Run-7 R7-02: en el dominio de una organización nunca se inicia sesión.
+	# Ella controla ese DNS: si la cookie de refresco viviera aquí, al apuntarlo
+	# a otro servidor se llevaría la sesión de cada persona que entró. La API de
+	# cuentas no se atiende y las pantallas de cuenta abren en AdoptaFácil.
+	@account_api path_regexp (?i)^/api/+auth(/.*)?$
+	handle @account_api {
+		respond 403
+	}
+	@account_pages path_regexp (?i)^/+(login|register|forgot|reset-password|verificar-correo|invitacion)/*$
+	handle @account_pages {
+		redir https://{$APP_DOMAIN}{uri} 302
+	}
 	import app
 }

@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Skeleton } from '@adoptafacil/ui';
 import { RequireAuth, RequireRoles } from '../auth';
+import { OnMainDomain } from '../auth/on-main-domain';
 import { FeatureRouteGate } from '../capabilities';
 import { AppLayout } from '../layout';
 import {
@@ -342,18 +343,60 @@ export function AppRoutes() {
           <Route path="/transparencia-nacional" element={<NationalTransparencyPublicPage />} />
           <Route path="/guias/:slug" element={<GuidePage />} />
           {/* Public auth screens */}
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/forgot" element={<ForgotPasswordPage />} />
+          <Route
+            path="/login"
+            element={
+              <OnMainDomain>
+                <LoginPage />
+              </OnMainDomain>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <OnMainDomain>
+                <RegisterPage />
+              </OnMainDomain>
+            }
+          />
+          <Route
+            path="/forgot"
+            element={
+              <OnMainDomain>
+                <ForgotPasswordPage />
+              </OnMainDomain>
+            }
+          />
           {/* Public reset screen reached from the emailed link (M02 / RF05, T-110).
           HANDOFF(@fabian): minimal shell route for the auth reset page (the page
           itself lives in features/auth). Cross-review this single line. */}
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route
+            path="/reset-password"
+            element={
+              <OnMainDomain>
+                <ResetPasswordPage />
+              </OnMainDomain>
+            }
+          />
           {/* run-final M5: enlace de confirmación del correo de la cuenta. */}
-          <Route path="/verificar-correo" element={<VerifyEmailPage />} />
+          <Route
+            path="/verificar-correo"
+            element={
+              <OnMainDomain>
+                <VerifyEmailPage />
+              </OnMainDomain>
+            }
+          />
           {/* Enlace del correo de invitación a un equipo ({WEB_BASE_URL}/invitacion#token=…):
           pública, la persona invitada aún no tiene cuenta. */}
-          <Route path="/invitacion" element={<AcceptInvitationPage />} />
+          <Route
+            path="/invitacion"
+            element={
+              <OnMainDomain>
+                <AcceptInvitationPage />
+              </OnMainDomain>
+            }
+          />
           {/* Legal (Ley 1581): términos, política de datos, cookies y alcance de la
             plataforma, públicos y versionados — `/legal/:slug/:version` muestra
             exactamente la versión que alguien aceptó. */}

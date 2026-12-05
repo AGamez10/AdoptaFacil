@@ -249,10 +249,14 @@ jobs:
         run: |
           for provider in cloudflare namecheap; do
             docker build -f deploy/docker/web.Dockerfile --target "caddy-$provider" -t "adoptafacil-caddy-$provider:ci" .
-            docker run --rm -v "$PWD/deploy:/etc/caddy:ro" -e APP_DOMAIN=adoptafacil.example \
-              -e ACME_EMAIL=ci@example.com -e PORTALS_TLS="$provider" -e CLOUDFLARE_API_TOKEN="$(openssl rand -hex 20)" \
-              -e NAMECHEAP_API_USER=ci -e NAMECHEAP_API_KEY=ci-dummy -e NAMECHEAP_CLIENT_IP=192.0.2.1 \
-              "adoptafacil-caddy-$provider:ci" caddy validate --config /etc/caddy/Caddyfile
+            # Run-7 R7-02: también los bloques de dominios propios (on, cloudflare).
+            for custom in off on cloudflare; do
+              docker run --rm -v "$PWD/deploy:/etc/caddy:ro" -e APP_DOMAIN=adoptafacil.example \
+                -e ACME_EMAIL=ci@example.com -e PORTALS_TLS="$provider" -e CUSTOM_DOMAINS="$custom" \
+                -e CLOUDFLARE_API_TOKEN="$(openssl rand -hex 20)" \
+                -e NAMECHEAP_API_USER=ci -e NAMECHEAP_API_KEY=ci-dummy -e NAMECHEAP_CLIENT_IP=192.0.2.1 \
+                "adoptafacil-caddy-$provider:ci" caddy validate --config /etc/caddy/Caddyfile
+            done
           done
 
       - name: Logs on failure
