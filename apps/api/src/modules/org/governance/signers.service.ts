@@ -1,3 +1,4 @@
+import { assertMailboxProven } from '../../../core/auth/mailbox-proof';
 import {
   ConflictException,
   ForbiddenException,
@@ -162,6 +163,8 @@ export class SignersService {
         if (!actorIsOwner) {
           throw new ForbiddenException('Solo el propietario vincula firmantes.');
         }
+        // Run-8 R8-03: tampoco sin haber probado el correo de la cuenta.
+        await assertMailboxProven(tx, actorUserId);
         const email = input.email.trim().toLowerCase();
         const user =
           (await tx.user.findFirst({ where: { organizationId, email } })) ??

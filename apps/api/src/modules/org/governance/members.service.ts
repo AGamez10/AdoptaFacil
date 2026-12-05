@@ -1,4 +1,5 @@
 import { assertMailboxProven } from '../../../core/auth/mailbox-proof';
+import { revokeInvitationsIssuedBy } from '../../../core/rbac/issued-invitations';
 import {
   BadRequestException,
   ConflictException,
@@ -174,9 +175,9 @@ export class MembersService {
       if (current.length === 1 && current[0] === role) {
         return; // Sin cambios.
       }
-      if (role === Role.Owner || role === Role.Administrator) {
-        await assertMailboxProven(tx, actorUserId);
-      }
+      // Run-8 R8-03: an unproven registrant changes no one's place in the
+      // team (anything below Administrator was planted just the same).
+      await assertMailboxProven(tx, actorUserId);
       if (current.includes(Role.Owner) && role !== Role.Owner) {
         await this.assertAnotherOwner(tx, organizationId, userId);
       }
@@ -197,6 +198,8 @@ export class MembersService {
         create: { organizationId, userId, role },
         update: {},
       });
+      // Run-8 R8-04: lo que invitó con un cargo que ya no tiene deja de valer.
+      await revokeInvitationsIssuedBy(tx, organizationId, userId);
       if (plan) {
         const seatsAfter = await this.plans.countMembers(tx, organizationId);
         if (seatsAfter > seatsBefore) {
@@ -250,6 +253,8 @@ export class MembersService {
       await tx.userRole.deleteMany({ where: { organizationId, userId } });
       await tx.memberPermissionGrant.deleteMany({ where: { organizationId, userId } });
       await tx.refreshToken.deleteMany({ where: { userId } });
+      // Run-8 R8-04: sus invitaciones pendientes se van con la persona.
+      await revokeInvitationsIssuedBy(tx, organizationId, userId);
       await this.audit.recordWithTx(tx, {
         organizationId,
         actorUserId,

@@ -8,6 +8,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { NOTIFICATION_PORT } from '../src/core/notifications/notification.port';
 import { purgeOrganizations } from './support/cleanup';
+import { verifyTestMailbox } from './support/organization-status';
 import { CapturingNotificationPort, SIGNATURE_PNG, registerOwnSignature } from './support/signers';
 import { LEGAL_ORG } from './support/legal';
 
@@ -71,6 +72,7 @@ describe('Signature requests by email link (M13)', () => {
       userId: res.body.user.id,
       orgId: res.body.user.organizationId,
     };
+    await verifyTestMailbox(admin, res.body.user.organizationId);
     orgIds.push(owner.orgId);
     await admin.organizationProfile.upsert({
       where: { organizationId: owner.orgId },
@@ -296,6 +298,7 @@ describe('Signature requests by email link (M13)', () => {
       userId: res.body.user.id,
       orgId: res.body.user.organizationId,
     };
+    await verifyTestMailbox(admin, res.body.user.organizationId);
     orgIds.push(other.orgId);
     await admin.organizationProfile.upsert({
       where: { organizationId: other.orgId },

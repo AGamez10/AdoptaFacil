@@ -6,6 +6,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { NOTIFICATION_PORT } from '../src/core/notifications/notification.port';
 import { purgeOrganizations } from './support/cleanup';
+import { verifyTestMailbox } from './support/organization-status';
 import {
   CapturingNotificationPort,
   type SignerActor,
@@ -69,6 +70,7 @@ describe('Report signing: consent, separation between organizations and signers 
       userId: res.body.user.id,
       orgId: res.body.user.organizationId,
     };
+    await verifyTestMailbox(admin, res.body.user.organizationId);
     orgIds.push(owner.orgId);
     await admin.organizationProfile.upsert({
       where: { organizationId: owner.orgId },

@@ -25,6 +25,21 @@ export async function approveTestOrganization(
   });
 }
 
+/**
+ * Run-8 R8-01/R8-03: changing the team (any invitation, role or signer) needs
+ * a proven mailbox. Fixtures that manage the team without approving the
+ * organization prove it here; the unproven flows use `unverifyTestMailbox`.
+ */
+export async function verifyTestMailbox(
+  admin: PrismaClient,
+  organizationId: string,
+): Promise<void> {
+  await admin.authCredential.updateMany({
+    where: { organizationId, accountType: 'organization', emailVerifiedAt: null },
+    data: { emailVerifiedAt: new Date() },
+  });
+}
+
 /** The organization's registering account goes back to an unproven mailbox. */
 export async function unverifyTestMailbox(
   admin: PrismaClient,

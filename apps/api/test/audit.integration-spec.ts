@@ -6,6 +6,7 @@ import { Role } from '@adoptafacil/contracts';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { purgeOrganizations } from './support/cleanup';
+import { verifyTestMailbox } from './support/organization-status';
 import { LEGAL_ORG } from './support/legal';
 
 /**
@@ -56,6 +57,7 @@ describe('Audit trail on a real action (role assignment)', () => {
     ownerToken = orgReg.body.tokens.accessToken;
     ownerOrgId = orgReg.body.user.organizationId;
     ownerUserId = orgReg.body.user.id;
+    await verifyTestMailbox(admin, ownerOrgId);
     createdOrgIds.push(ownerOrgId);
 
     const second = await withOrgContext(appDb, ownerOrgId, (tx) =>

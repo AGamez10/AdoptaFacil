@@ -15,6 +15,7 @@ import {
   LEGACY_SEED_EMAIL,
 } from '../src/core/rbac/default-credentials.check';
 import { purgeOrganizations } from './support/cleanup';
+import { verifyTestMailbox } from './support/organization-status';
 import { LEGAL_ORG, LEGAL_PERSON } from './support/legal';
 
 /**
@@ -55,6 +56,7 @@ describe('RBAC governance (AF-007, AF-008, AF-009, AF-026, AF-037)', () => {
       .send({ ...LEGAL_ORG, organizationName: name, displayName: 'Owner', email, password })
       .expect(201);
     createdOrgIds.push(res.body.user.organizationId);
+    await verifyTestMailbox(admin, res.body.user.organizationId);
     return {
       token: res.body.tokens.accessToken,
       userId: res.body.user.id,
@@ -80,7 +82,14 @@ describe('RBAC governance (AF-007, AF-008, AF-009, AF-026, AF-037)', () => {
       },
     });
     await admin.authCredential.create({
-      data: { userId, organizationId: orgId, accountType: 'organization', email, passwordHash },
+      data: {
+        userId,
+        organizationId: orgId,
+        accountType: 'organization',
+        email,
+        passwordHash,
+        emailVerifiedAt: new Date(),
+      },
     });
     await admin.userRole.create({ data: { organizationId: orgId, userId, role } });
     const tokens = await app

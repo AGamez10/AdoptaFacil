@@ -1,4 +1,5 @@
 import { assertMailboxProven } from '../../../core/auth/mailbox-proof';
+import { assertIssuerStillEntitled } from '../../../core/rbac/issued-invitations';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   BadRequestException,
@@ -230,9 +231,10 @@ export class InvitationsService {
           );
         }
       }
-      if (input.role === Role.Owner || input.role === Role.Administrator) {
-        await assertMailboxProven(tx, actorUserId);
-      }
+      // Run-6 R6-01 / run-8 R8-03: an unproven registrant brings no one in,
+      // whatever the role (an Operator or a signer planted by whoever held
+      // the account kept reading the organization after the recovery).
+      await assertMailboxProven(tx, actorUserId);
       if (input.role === Role.Owner) {
         const actorIsOwner = await tx.userRole.findFirst({
           where: { organizationId, userId: actorUserId, role: Role.Owner },
@@ -516,6 +518,8 @@ export class InvitationsService {
         if (claimed.count !== 1) {
           throw new BadRequestException(INVALID_INVITATION);
         }
+        // Run-8 R8-04: quien la emitió debe seguir pudiendo emitirla.
+        await assertIssuerStillEntitled(tx, row, INVALID_INVITATION);
         // El plan pudo bajar entre la invitación y la aceptación. Un firmante
         // no ocupa puesto.
         if (plan && !row.signerRole) {
