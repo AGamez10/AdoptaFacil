@@ -82,14 +82,19 @@ function planRequestUrl(plan: PlanDefinition): string {
  */
 export function planCheckoutErrorToast(error: unknown): { title: string; description: string } {
   const message = ApiError.is(error) && error.message ? error.message : '';
-  if (ApiError.is(error) && error.status === 409 && message && !/piloto/i.test(message)) {
+  if (
+    ApiError.is(error) &&
+    error.status === 409 &&
+    message &&
+    !/piloto|por ahora todas las funciones/i.test(message)
+  ) {
     // Por ejemplo «Tu organización ya tiene este plan activo.»: la API dice el motivo.
     return { title: message, description: 'Si necesitas ayuda, escríbenos por WhatsApp.' };
   }
   if (ApiError.is(error) && error.status === 409) {
     return {
       title: 'No hay nada que pagar todavía',
-      description: message || 'Durante el piloto todas las funciones son gratis.',
+      description: message || 'Por ahora todas las funciones son gratis.',
     };
   }
   if (ApiError.is(error) && error.status === 403) {
@@ -546,7 +551,7 @@ export function OrgPlanPage() {
           </CardTitle>
           <CardDescription>
             {!view.enforced
-              ? 'Durante el piloto tienes todas las funciones sin costo.'
+              ? 'Por ahora tienes todas las funciones sin costo.'
               : view.trialEndsAt
                 ? `Prueba gratis: tienes Pro, plantillas Pro incluidas, hasta el ${colombiaDate.format(new Date(view.trialEndsAt))}. Después pasas a Gratis, salvo que elijas un plan; tus datos no se pierden y tu portal vuelve a una plantilla gratuita.`
                 : view.launchPromoEndsAt

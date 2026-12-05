@@ -203,7 +203,7 @@ export class PlanBillingService {
     // free: charging for it would bill for something it already has.
     if (!this.plans.enforced) {
       throw new ConflictException(
-        'Durante el piloto todas las funciones son gratis: no hay nada que pagar todavía.',
+        'Por ahora todas las funciones son gratis: no hay nada que pagar todavía.',
       );
     }
     if (!this.billing.isConfigured() || !this.webhookSecret) {

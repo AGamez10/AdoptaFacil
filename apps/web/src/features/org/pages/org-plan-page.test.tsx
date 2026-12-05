@@ -104,7 +104,7 @@ describe('OrgPlanPage', () => {
     renderShell({ route: '/organizacion/plan', ...sessionWith([Role.Administrator]) });
 
     expect(
-      await screen.findByText('Durante el piloto tienes todas las funciones sin costo.'),
+      await screen.findByText('Por ahora tienes todas las funciones sin costo.'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Tu plan')).not.toBeInTheDocument();
     // Everyone already has Pro for free: nothing is offered for payment online.
@@ -214,7 +214,7 @@ describe('OrgPlanPage · cancelar el plan', () => {
   it('sin planes encendidos no se ofrece cancelar', async () => {
     stubPlan({ ...paid, enforced: false });
     renderShell({ route: '/organizacion/plan', ...sessionWith([Role.Owner]) });
-    await screen.findByText('Durante el piloto tienes todas las funciones sin costo.');
+    await screen.findByText('Por ahora tienes todas las funciones sin costo.');
     expect(screen.queryByTestId('plan-cancel')).not.toBeInTheDocument();
   });
 
