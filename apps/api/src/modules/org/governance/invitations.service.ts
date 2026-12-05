@@ -1,3 +1,4 @@
+import { assertMailboxProven } from '../../../core/auth/mailbox-proof';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   BadRequestException,
@@ -228,6 +229,9 @@ export class InvitationsService {
             'Ya hay un firmante vigente con ese cargo; revócalo antes de invitar a otro.',
           );
         }
+      }
+      if (input.role === Role.Owner || input.role === Role.Administrator) {
+        await assertMailboxProven(tx, actorUserId);
       }
       if (input.role === Role.Owner) {
         const actorIsOwner = await tx.userRole.findFirst({
