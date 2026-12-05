@@ -1,3 +1,4 @@
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import {
   Body,
   Controller,
@@ -48,7 +49,9 @@ export class ResourceOfferProofsController {
   constructor(private readonly service: ResourceOfferProofsService) {}
 
   @Post('proofs')
-  @UseGuards(JwtAuthGuard)
+  // Run-7 R7-05: each upload lands in the receiving organization's storage.
+  @UseGuards(JwtAuthGuard, ThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 10 * 60_000 } })
   @UseInterceptors(FileInterceptor('file', SINGLE_FILE_UPLOAD_LIMITS))
   attach(
     @CurrentUser() actor: RequestUser,
