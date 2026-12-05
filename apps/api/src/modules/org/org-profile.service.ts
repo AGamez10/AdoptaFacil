@@ -1,3 +1,4 @@
+import { DocumentsService } from './documents.service';
 import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Organization as OrgRow, OrganizationProfile as ProfileRow } from '@prisma/client';
@@ -73,6 +74,7 @@ export class OrgProfileService {
     private readonly tenant: TenantContextService,
     private readonly audit: AuditService,
     private readonly duplicates: DuplicateDetectionService,
+    private readonly documents: DocumentsService,
   ) {}
 
   private requireOrgId(): string {
@@ -206,6 +208,15 @@ export class OrgProfileService {
           throw new ConflictException('Este nombre de portal ya está en uso. Elige otro.');
         }
         throw error;
+      }
+      // Run-6 R6-03: a new legal identity loses the seal the old one earned
+      // until the platform approves documents for it (the trigger stamped
+      // `legal_identity_changed_at`; the level is recomputed from it now).
+      const identityTouched = LEGAL_IDENTITY_FIELDS.some(
+        (field) => input[field] !== undefined && !unchanged.has(field),
+      );
+      if (identityTouched) {
+        await this.documents.recomputeAndPersistVerification(tx, organizationId);
       }
       await this.audit.recordWithTx(tx, {
         organizationId,

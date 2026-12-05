@@ -5,6 +5,8 @@ import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { STORAGE_PORT, type StoragePort } from '../src/core/storage/storage.port';
+import { DocumentsService } from '../src/modules/org/documents.service';
+import { PrismaService } from '../src/prisma/prisma.service';
 import { purgeOrganizations } from './support/cleanup';
 import { LEGAL_ORG } from './support/legal';
 
@@ -67,6 +69,19 @@ describe('AF-N01 / run-5 H3: a new legal identity needs documents approved after
     await admin.organization.update({ where: { id: orgId }, data: { status: 'approved' } });
     // RUT and Cámara approved by the platform for NIT A.
     await approveDocuments(orgId, 1, new Date());
+    const persistLevel = () =>
+      app
+        .get(PrismaService)
+        .withOrgContext(orgId, (tx) =>
+          app.get(DocumentsService).recomputeAndPersistVerification(tx, orgId),
+        );
+    const storedLevel = async () =>
+      (
+        (await admin.organizationProfile.findUniqueOrThrow({ where: { organizationId: orgId } }))
+          .verificationLevel as { level?: number } | null
+      )?.level ?? 0;
+    await persistLevel();
+    expect(await storedLevel()).toBeGreaterThanOrEqual(2);
 
     const go = (targetState: string, reason?: string) =>
       request(server)
@@ -88,6 +103,8 @@ describe('AF-N01 / run-5 H3: a new legal identity needs documents approved after
         name: 'Fundación Nacional Famosa',
       })
       .expect(200);
+    // Run-6 R6-03: the public "Verificado" seal does not carry over to the new identity.
+    expect(await storedLevel()).toBeLessThan(2);
     const refused = await go('formalizada').expect(400);
     expect(JSON.stringify(refused.body)).toMatch(/rut/);
     expect(
@@ -136,5 +153,36 @@ describe('AF-N01 / run-5 H3: a new legal identity needs documents approved after
     expect(after.legalIdentityChangedAt?.getTime() ?? 0).toBeGreaterThan(
       before.legalIdentityChangedAt?.getTime() ?? 0,
     );
+  });
+
+  it('run-6 R6-04: the stamp is UTC whatever the database time zone is', async () => {
+    const reg = await request(server)
+      .post('/auth/register/organization')
+      .send({
+        ...LEGAL_ORG,
+        organizationName: 'Refugio Zona',
+        displayName: 'Owner',
+        email: `r6r4-${randomUUID()}@test.local`,
+        password: 'password-1234',
+      })
+      .expect(201);
+    const orgId = reg.body.user.organizationId as string;
+    orgs.push(orgId);
+    const auth = { Authorization: `Bearer ${reg.body.tokens.accessToken}` };
+    await request(server).put('/org/profile').set(auth).send({ description: 'x' }).expect(200);
+    for (const zone of ['America/Bogota', 'Asia/Tokyo']) {
+      await admin.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(`SET LOCAL timezone = '${zone}'`);
+        await tx.$executeRawUnsafe(
+          `UPDATE organization_profiles SET legal_name = $1 WHERE organization_id = $2::uuid`,
+          `Razón ${zone}`,
+          orgId,
+        );
+      });
+      const stamp = (
+        await admin.organizationProfile.findUniqueOrThrow({ where: { organizationId: orgId } })
+      ).legalIdentityChangedAt;
+      expect(Math.abs((stamp?.getTime() ?? 0) - Date.now())).toBeLessThan(60_000);
+    }
   });
 });

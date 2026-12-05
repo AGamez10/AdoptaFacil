@@ -173,8 +173,21 @@ export class DocumentsService {
     tx: Prisma.TransactionClient,
     organizationId: string,
   ): Promise<DocumentSnapshot[]> {
-    const rows = await tx.organizationDocument.findMany({ where: { organizationId } });
-    return rows.map(toSnapshot);
+    const [rows, profile] = await Promise.all([
+      tx.organizationDocument.findMany({ where: { organizationId } }),
+      tx.organizationProfile.findUnique({
+        where: { organizationId },
+        select: { legalIdentityChangedAt: true },
+      }),
+    ]);
+    // Run-6 R6-03: the public seal ("Verificado") follows the same rule as the
+    // formalization machine (run-5 H3): after the NIT, legal name or name
+    // changed, only documents approved AFTER the change vouch for it.
+    const changedAt = profile?.legalIdentityChangedAt ?? null;
+    const current = changedAt
+      ? rows.filter((row) => (row.reviewedAt ?? row.createdAt) > changedAt)
+      : rows;
+    return current.map(toSnapshot);
   }
 
   private async formalizationStateInTx(
