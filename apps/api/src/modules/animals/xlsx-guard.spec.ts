@@ -2,6 +2,8 @@ import * as ExcelJS from 'exceljs';
 import { deflateRawSync } from 'node:zlib';
 import {
   assertXlsxExpandsWithin,
+  expandedRangeCells,
+  XLSX_MAX_RANGE_CELLS,
   XLSX_MAX_UNCOMPRESSED_BYTES,
   XlsxMalformedError,
   XlsxTooLargeError,
@@ -275,6 +277,45 @@ describe('assertXlsxExpandsWithin (audit run-2 S-05)', () => {
       const withComment = Buffer.concat([zip, comment]);
       withComment.writeUInt16LE(comment.length, eocdAt + 20);
       expect(() => assertXlsxExpandsWithin(withComment)).toThrow(XlsxMalformedError);
+    });
+  });
+
+  describe('run-6 R6-02: merged and validated ranges that ExcelJS expands cell by cell', () => {
+    const sheet = (inner: string) =>
+      Buffer.from(`<?xml version="1.0"?><worksheet><sheetData/>${inner}</worksheet>`, 'utf8');
+
+    it('rejects the 6 KB mergeCell bomb, however the range is written', () => {
+      for (const inner of [
+        '<mergeCells count="1"><mergeCell ref="A2:Z200000"/></mergeCells>',
+        "<mergeCells><mergeCell ref='$A$2:$Z$200000'/></mergeCells>",
+        // Character references and a `>` inside another attribute value.
+        '<mergeCells><mergeCell x="a>b" ref="&#65;2:&#x5A;200000"/></mergeCells>',
+        '<mergeCells><x:mergeCell ref="A1:A30000"/></mergeCells>',
+        '<dataValidations count="1"><dataValidation type="list" sqref="B2:B5 A1:Z100000"/></dataValidations>',
+        // Not a plain A1 reference: never trusted.
+        '<mergeCells><mergeCell ref="A:Z"/></mergeCells>',
+      ]) {
+        expect(() => assertXlsxExpandsWithin(zipWith(sheet(inner)))).toThrow(XlsxTooLargeError);
+      }
+    });
+
+    it('adds every range of the file and keeps a normal sheet', () => {
+      expect(expandedRangeCells('<mergeCell ref="A1:B2"/><mergeCell ref="C3"/>')).toBe(5);
+      expect(expandedRangeCells('<mergeCells count="2">')).toBe(0);
+      const many = Array.from({ length: 200 }, (_, i) => `<mergeCell ref="A${i + 2}:J${i + 2}"/>`);
+      const inner = `<mergeCells>${many.join('')}</mergeCells>`;
+      expect(expandedRangeCells(inner)).toBe(2000);
+      expect(2000).toBeLessThan(XLSX_MAX_RANGE_CELLS);
+      expect(() => assertXlsxExpandsWithin(zipWith(sheet(inner)))).not.toThrow();
+    });
+
+    it('a real ExcelJS workbook with a merged header still loads', async () => {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Animales');
+      ws.addRow(['Nombre', 'Especie']);
+      ws.mergeCells('A1:B1');
+      const buf = Buffer.from(await wb.xlsx.writeBuffer());
+      expect(() => assertXlsxExpandsWithin(buf)).not.toThrow();
     });
   });
 });
