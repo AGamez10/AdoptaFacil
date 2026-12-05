@@ -24,11 +24,11 @@ afterEach(() => {
 });
 
 describe('VerifyEmailPage (run-final M5)', () => {
-  it('confirms the emailed token once', async () => {
+  it('confirms the emailed token once, with the account session', async () => {
     const fetchMock = stubFetch(() => ({ status: 204 }));
     renderShell({
       route: '/verificar-correo?token=abc',
-      session: { initialStatus: 'unauthenticated' },
+      session: { initialStatus: 'authenticated' },
     });
     expect(await screen.findByText(/tu correo quedó confirmado/i)).toBeInTheDocument();
     const confirms = fetchMock.mock.calls.filter(([url]) =>
@@ -42,9 +42,29 @@ describe('VerifyEmailPage (run-final M5)', () => {
     stubFetch(() => ({ status: 400, body: { message: 'Invalid' } }));
     renderShell({
       route: '/verificar-correo?token=used',
-      session: { initialStatus: 'unauthenticated' },
+      session: { initialStatus: 'authenticated' },
     });
     expect(await screen.findByText(/el enlace no es válido o expiró/i)).toBeInTheDocument();
+  });
+
+  it('run-5 H1: without a session the link confirms nothing and offers sign-in or recovery', () => {
+    const fetchMock = stubFetch(() => ({ status: 204 }));
+    renderShell({
+      route: '/verificar-correo?token=abc',
+      session: { initialStatus: 'unauthenticated' },
+    });
+    expect(screen.getByRole('link', { name: 'Iniciar sesión y confirmar' })).toHaveAttribute(
+      'href',
+      `/login?returnTo=${encodeURIComponent('/verificar-correo?token=abc')}`,
+    );
+    expect(
+      screen.getByRole('link', { name: 'Recupérala con Olvidé mi contraseña' }),
+    ).toHaveAttribute('href', '/forgot');
+    expect(
+      fetchMock.mock.calls.filter(([url]) =>
+        String(url).endsWith('/auth/email-verification/confirm'),
+      ),
+    ).toHaveLength(0);
   });
 
   it('without a token and without a session, asks to sign in', () => {

@@ -75,6 +75,8 @@ describe('Org urgent announcements', () => {
       .expect(201);
     createdOrgIds.push(person.body.user.organizationId);
     if (verify) {
+      // Run-5 H1: the link confirms only with the account's own session.
+      const session = person.body.tokens.accessToken as string;
       const find = () => verifications.find((m) => m.to === email);
       const start = Date.now();
       while (!find() && Date.now() - start < 15_000) await new Promise((r) => setTimeout(r, 50));
@@ -83,6 +85,7 @@ describe('Org urgent announcements', () => {
       expect(token).toBeTruthy();
       await request(server)
         .post('/auth/email-verification/confirm')
+        .set(auth(session))
         .send({ token: decodeURIComponent(token as string) })
         .expect(204);
     }
@@ -369,10 +372,20 @@ describe('Org urgent announcements', () => {
       /verificar-correo\?token=([\w%-]+)/.exec(verifications[0]?.body ?? '')?.[1] as string,
     );
     expect(verifications[0].to).toBe(late);
-    await request(server).post('/auth/email-verification/confirm').send({ token: 'x' }).expect(400);
-    await request(server).post('/auth/email-verification/confirm').send({ token }).expect(204);
+    const confirm = (t: string, session?: string) => {
+      const req = request(server).post('/auth/email-verification/confirm');
+      return (session ? req.set(auth(session)) : req).send({ token: t });
+    };
+    const session = person.body.tokens.accessToken as string;
+    await confirm('x', session).expect(400);
+    // Run-5 H1: without a session, or with ANOTHER account's session, the link
+    // confirms nothing (it would otherwise vouch for whoever squatted the address).
+    await confirm(token).expect(401);
+    await confirm(token, orgA.token).expect(400);
+    expect((await me()).emailVerified).toBe(false);
+    await confirm(token, session).expect(204);
     // Single use.
-    await request(server).post('/auth/email-verification/confirm').send({ token }).expect(400);
+    await confirm(token, session).expect(400);
     expect((await me()).emailVerified).toBe(true);
     expect((await audience()).adopters).toBe(before.adopters + 1);
     await request(server)

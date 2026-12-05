@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
@@ -407,6 +409,97 @@ describe('Member invitations (R2-3, AF-017)', () => {
         where: { organizationId: proven.orgId },
       }),
     ).toBe(1);
+  });
+
+  it('run-5 H1: recovering a squatted org with "Olvidé mi contraseña" resets the planted authority too', async () => {
+    const squatted = await registerOrg('Refugio Ocupado por Correo');
+    const email = (
+      await admin.authCredential.findUniqueOrThrow({ where: { userId: squatted.userId } })
+    ).email;
+    const planted = `planted-owner-${randomUUID()}@test.local`;
+    const pending = await invite(squatted, planted, Role.Owner).expect(201);
+    const plantedToken = lastTokenFor(planted);
+    await admin.organizationMercadoPagoConnection.create({
+      data: {
+        organizationId: squatted.orgId,
+        mpUserId: String(Date.now()) + String(Math.floor(Math.random() * 1000)),
+        accessTokenEnc: 'x',
+        liveMode: true,
+        expiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+
+    // The real owner of the mailbox asks for a reset link and uses it.
+    await request(server).post('/auth/password-reset').send({ email }).expect(202);
+    const start = Date.now();
+    const resetMail = () =>
+      [...notifications.sent]
+        .reverse()
+        .find((m) => m.to === email && /reset-password\?token=/.test(m.body));
+    while (!resetMail() && Date.now() - start < 15_000) await new Promise((r) => setTimeout(r, 50));
+    const resetToken = decodeURIComponent(
+      /reset-password\?token=([\w%-]+)/.exec(resetMail()!.body)![1],
+    );
+    await request(server)
+      .post('/auth/password-reset/confirm')
+      .send({ token: resetToken, password: 'la-clave-de-la-duena-real' })
+      .expect(204);
+
+    expect(
+      (await admin.organizationInvitation.findUniqueOrThrow({ where: { id: pending.body.id } }))
+        .revokedAt,
+    ).not.toBeNull();
+    expect(
+      await admin.organizationMercadoPagoConnection.count({
+        where: { organizationId: squatted.orgId },
+      }),
+    ).toBe(0);
+    // The squatter's planted Owner invitation no longer gets anyone in.
+    await accept(plantedToken).expect(400);
+    const audit = await admin.auditLog.findFirst({
+      where: { organizationId: squatted.orgId, action: 'password_reset.completed' },
+    });
+    expect(audit?.metadata).toMatchObject({
+      unverifiedReclaim: { invitationsRevoked: 1, mercadopagoDisconnected: true },
+    });
+    // The squatter's session and password are gone.
+    await request(server).get('/auth/me').set(auth(squatted)).expect(401);
+    await request(server).post('/auth/login').send({ email, password }).expect(401);
+  });
+
+  it('run-5 H4: members who accepted an invitation before email verification existed count as verified', async () => {
+    // Legacy state (accepted before 20261203020000): the member opened the
+    // emailed invitation, but email_verified_at stayed NULL. The backfill
+    // fixes it; a member created by hand without an invitation stays as is.
+    const member = await memberOf(owner.orgId, Role.Operator);
+    const stranger = await memberOf(owner.orgId, Role.Operator);
+    const memberEmail = (
+      await admin.authCredential.findUniqueOrThrow({ where: { userId: member.userId } })
+    ).email;
+    await admin.organizationInvitation.create({
+      data: {
+        organizationId: owner.orgId,
+        email: memberEmail,
+        role: Role.Operator,
+        tokenHash: createHash('sha256').update(randomUUID()).digest('hex'),
+        invitedByUserId: owner.userId,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        acceptedAt: new Date(Date.now() - 86_400_000),
+        acceptedUserId: member.userId,
+      },
+    });
+    const sql = readFileSync(
+      join(
+        __dirname,
+        '../../../prisma/migrations/20261205010000_invited_members_email_verified/migration.sql',
+      ),
+      'utf8',
+    );
+    await admin.$executeRawUnsafe(sql);
+    const verifiedAt = async (userId: string) =>
+      (await admin.authCredential.findUniqueOrThrow({ where: { userId } })).emailVerifiedAt;
+    expect(await verifiedAt(member.userId)).not.toBeNull();
+    expect(await verifiedAt(stranger.userId)).toBeNull();
   });
 
   it('a new password must meet the policy (12 characters)', async () => {
