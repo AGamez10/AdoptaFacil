@@ -5,7 +5,7 @@ import { planCheckoutErrorToast } from './org-plan-page';
 describe('mensaje cuando no se puede pagar el plan', () => {
   it('durante el piloto dice que no hay nada que pagar', () => {
     const toast = planCheckoutErrorToast(
-      new ApiError(409, 'conflict', 'Durante el piloto todas las funciones son gratis.'),
+      new ApiError(409, 'conflict', 'Por ahora todas las funciones son gratis.'),
     );
     expect(toast.title).toBe('No hay nada que pagar todavía');
   });

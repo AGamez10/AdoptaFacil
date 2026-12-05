@@ -56,7 +56,7 @@ const SIZE_LABELS: Record<string, AnimalSize> = {
 };
 
 /** Normalize a label cell for lookup: trim, lowercase, strip accents. */
-const COMBINING_DIACRITICS = new RegExp('[\\u0300-\\u036f]', 'g');
+export const COMBINING_DIACRITICS = new RegExp('[\\u0300-\\u036f]', 'g');
 
 /** Also used to match header cells against {@link BULK_IMPORT_HEADERS}. */
 export function normalizeLabel(value: unknown): string {

@@ -194,8 +194,28 @@ function cellsInRef(ref: string): number {
 const DEFINED_NAME =
   /<(?:[\w.-]+:)?definedName(?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*\s*>([\s\S]*?)<\/(?:[\w.-]+:)?definedName\s*>/g;
 
-/** A `Hoja!A1:B2` shaped item that `cellsInRef` cannot bound (huge row/column). */
-const LOOSE_RANGE = /^\$?[A-Za-z]+\$?\d+(?::\$?[A-Za-z]+\$?\d+)?$/;
+/** Any `A1` or `A1:B2` shaped run inside an item, wherever it is (run-9
+ *  R9-01: ExcelJS skips characters it does not understand around a range, so
+ *  a trailing `x` or a third `:A1` part must not hide it). Too many letters or
+ *  digits count as unbounded in `cellsInRef`. */
+const RANGE_RUN = /\$?[A-Za-z]+\$?\d+(?::\$?[A-Za-z]+\$?\d+)?/g;
+
+/** Run-9 R9-02: ExcelJS creates one object per column up to `<col max>`. */
+const COL_TAG = /<(?:[\w.-]+:)?col((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*\/?>/g;
+const COL_BOUND = /(?:^|\s)(min|max)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+/** Excel's last column (XFD). */
+const MAX_SHEET_COLUMNS = 16_384;
+
+/** Whether some `<col>` reaches past Excel's last column (or is malformed). */
+function hasUnboundedColumns(xml: string): boolean {
+  for (const tag of xml.matchAll(COL_TAG)) {
+    for (const bound of (tag[1] ?? '').matchAll(COL_BOUND)) {
+      const value = decodeXmlAttribute(bound[2] ?? bound[3] ?? '').trim();
+      if (!/^\d{1,5}$/.test(value) || Number(value) > MAX_SHEET_COLUMNS) return true;
+    }
+  }
+  return false;
+}
 
 /** Splits the defined-name text on commas outside a quoted sheet name. */
 function definedNameItems(text: string): string[] {
@@ -228,14 +248,21 @@ function definedNameCells(inner: string): number {
   let cells = 0;
   for (const item of definedNameItems(text)) {
     const ref = item.trim().replace(/^(?:'(?:[^']|'')*'|[^!']*)!/, '');
-    if (LOOSE_RANGE.test(ref)) cells += cellsInRef(ref);
+    for (const run of ref.matchAll(RANGE_RUN)) {
+      cells += cellsInRef(run[0]);
+      if (cells > XLSX_MAX_RANGE_CELLS) return cells;
+    }
   }
   return cells;
 }
 
 /** How many cells ExcelJS would create for the merges, validations and
  *  defined names in `xml`. */
-export function expandedRangeCells(xml: string): number {
+export function expandedRangeCells(source: string): number {
+  // Comments are not content: a `</definedName>` inside one must not end the
+  // element early (run-9 R9-01).
+  const xml = source.replace(/<!--[\s\S]*?-->/g, '');
+  if (hasUnboundedColumns(xml)) return Number.POSITIVE_INFINITY;
   let cells = 0;
   for (const name of xml.matchAll(DEFINED_NAME)) {
     cells += definedNameCells(name[1] ?? '');

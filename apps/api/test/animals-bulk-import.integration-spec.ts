@@ -268,6 +268,46 @@ describe('Animals bulk import (S2-04B-1, RF07)', () => {
     expect(await admin.animal.count({ where: { organizationId: owner.orgId } })).toBe(before);
   });
 
+  // Run-9 R9-01/R9-02: the 6 KB files that took the shared API down. Refused
+  // with 400, nothing is created, and the API keeps answering.
+  it('run-9: defined-name and <col> bombs get 400 and the API keeps serving', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const JSZip = require(require.resolve('jszip', { paths: [require.resolve('exceljs')] })) as {
+      loadAsync(data: Buffer): Promise<{
+        file(name: string): { async(type: 'string'): Promise<string> } | null;
+        file(name: string, data: string): unknown;
+        generateAsync(options: { type: 'nodebuffer'; compression: 'DEFLATE' }): Promise<Buffer>;
+      }>;
+    };
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Animales');
+    sheet.addRow([...BULK_IMPORT_HEADERS]);
+    sheet.addRow(['Bomba', 'Perro']);
+    workbook.definedNames.add("'Animales'!$A$1:$B$1", 'encabezado');
+    const base = Buffer.from(await workbook.xlsx.writeBuffer());
+    const rewrite = async (part: string, edit: (xml: string) => string) => {
+      const zip = await JSZip.loadAsync(base);
+      zip.file(part, edit(await zip.file(part)!.async('string')));
+      return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+    };
+    const bombs = [
+      await rewrite('xl/workbook.xml', (xml) => xml.replace('$A$1:$B$1', '$A$1:$Z$1048576x')),
+      await rewrite('xl/workbook.xml', (xml) => xml.replace('$A$1:$B$1', '$A$1:$Z$1048576:$A$1')),
+      await rewrite('xl/worksheets/sheet1.xml', (xml) =>
+        xml.replace('<sheetData>', '<cols><col min="1" max="20000000"/></cols><sheetData>'),
+      ),
+    ];
+    const before = await admin.animal.count({ where: { organizationId: owner.orgId } });
+    for (const bomb of bombs) {
+      expect(bomb.length).toBeLessThan(20_000);
+      const res = await uploadXlsx(owner.token, bomb).expect(400);
+      expect(res.body.message).toMatch(/demasiado grande/);
+    }
+    expect(await admin.animal.count({ where: { organizationId: owner.orgId } })).toBe(before);
+    // Same file without the trick: imported as usual.
+    await uploadXlsx(owner.token, base).expect(201);
+  });
+
   it('import RBAC: Owner ✓, Operator ✓, Veterinarian ✗, Volunteer ✗, ReadOnlyAuditor ✗, Person ✗', async () => {
     const buffer = await buildXlsx([['Bobby', 'Perro', '', '', '', '', '', '']]);
     await uploadXlsx(owner.token, buffer).expect(201);
