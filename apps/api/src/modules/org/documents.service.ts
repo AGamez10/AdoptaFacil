@@ -191,9 +191,15 @@ export class DocumentsService {
     tx: Prisma.TransactionClient,
     organizationId: string,
     now: Date = new Date(),
+    reviewedAfter: Date | null = null,
   ): Promise<DocumentType[]> {
-    const documents = await this.snapshotsInTx(tx, organizationId);
-    return [...satisfiedDocumentTypes(documents, now)];
+    // Run-5 H3: after the NIT, legal name or name changed, only documents the
+    // platform approved AFTER that change vouch for the new identity.
+    const rows = await tx.organizationDocument.findMany({ where: { organizationId } });
+    const current = reviewedAfter
+      ? rows.filter((row) => (row.reviewedAt ?? row.createdAt) > reviewedAfter)
+      : rows;
+    return [...satisfiedDocumentTypes(current.map(toSnapshot), now)];
   }
 
   /**
