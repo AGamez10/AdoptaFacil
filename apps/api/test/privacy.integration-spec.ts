@@ -294,6 +294,9 @@ describe('Privacy: data-subject access and suppression (Ley 1581)', () => {
 
     // The old e-mail and password no longer sign in.
     await request(server).post('/auth/login').send({ email: ana.email, password }).expect(401);
+    // run-5 I1: the access token she already held stops working right away.
+    expect(credential.sessionsRevokedAt).not.toBeNull();
+    await request(server).get('/me/privacy/data').set(auth(ana)).expect(401);
   });
 
   it('no-leak: another person is untouched by the suppression', async () => {
