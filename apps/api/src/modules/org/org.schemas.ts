@@ -34,6 +34,89 @@ const slug = z
     'Solo se permiten letras minúsculas, números y guiones — sin espacios ni tildes.',
   );
 
+/**
+ * Run-7 R7-06: subdomain labels no organization may take. Each one would put
+ * the organization's content under the platform's own certificate, where a
+ * visitor expects AdoptaFácil itself (support, security, payments, sign-in).
+ */
+export const RESERVED_SUBDOMAINS: ReadonlySet<string> = new Set([
+  'www',
+  'app',
+  'api',
+  'admin',
+  'staging',
+  'dev',
+  'test',
+  'demo',
+  'beta',
+  'soporte',
+  'support',
+  'ayuda',
+  'help',
+  'seguridad',
+  'security',
+  'pagos',
+  'pago',
+  'payments',
+  'pay',
+  'cobros',
+  'facturacion',
+  'billing',
+  'cuenta',
+  'cuentas',
+  'account',
+  'accounts',
+  'login',
+  'ingresar',
+  'entrar',
+  'registro',
+  'signup',
+  'auth',
+  'sso',
+  'oauth',
+  'mail',
+  'email',
+  'correo',
+  'smtp',
+  'imap',
+  'pop',
+  'webmail',
+  'status',
+  'estado',
+  'blog',
+  'docs',
+  'legal',
+  'privacidad',
+  'privacy',
+  'plataforma',
+  'platform',
+  'equipo',
+  'adoptafacil',
+  'adopta-facil',
+  'oficial',
+  'verificacion',
+  'verify',
+  'cdn',
+  'static',
+  'assets',
+  'media',
+  'files',
+  'archivos',
+  'mercadopago',
+  'donaciones',
+  'donar',
+  'ns1',
+  'ns2',
+  'mx',
+  'ftp',
+  'vpn',
+]);
+
+const subdomain = slug.refine(
+  (value) => !RESERVED_SUBDOMAINS.has(value),
+  'Ese subdominio está reservado por AdoptaFácil. Elige otro.',
+);
+
 export const updateOrgProfileSchema = z
   .object({
     name: shortText(200).min(1).optional(),
@@ -74,7 +157,7 @@ export const updateOrgProfileSchema = z
       })
       .strict()
       .optional(),
-    subdomain: slug.optional(),
+    subdomain: subdomain.optional(),
     slug: slug.optional(),
     organizationType: z.nativeEnum(OrganizationType).optional(),
   })
