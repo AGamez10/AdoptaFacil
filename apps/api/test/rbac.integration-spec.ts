@@ -6,6 +6,7 @@ import { Role } from '@adoptafacil/contracts';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { purgeOrganizations } from './support/cleanup';
+import { verifyTestMailbox } from './support/organization-status';
 import { LEGAL_PERSON, LEGAL_ORG } from './support/legal';
 
 /**
@@ -60,6 +61,7 @@ describe('RBAC endpoints (role gating + tenant-scoped authority)', () => {
       .expect(201);
     ownerToken = orgReg.body.tokens.accessToken;
     ownerOrgId = orgReg.body.user.organizationId;
+    await verifyTestMailbox(admin, ownerOrgId);
     createdOrgIds.push(ownerOrgId);
 
     // The registrant is granted the Owner role automatically at registration

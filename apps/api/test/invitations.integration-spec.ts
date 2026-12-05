@@ -497,16 +497,55 @@ describe('Member invitations (R2-3, AF-017)', () => {
       const res = await invite(squatter, `co-${randomUUID()}@test.local`, role).expect(403);
       expect(res.body.code).toBe('EMAIL_NOT_VERIFIED');
     }
-    // A team member with less power can still be invited.
-    await invite(squatter, `op-${randomUUID()}@test.local`, Role.Operator).expect(201);
-    // Nor promote someone already in the team.
+    // Run-8 R8-03: nor anyone with less power.
+    for (const role of [Role.Operator, Role.Veterinarian, Role.ReadOnlyAuditor]) {
+      const res = await invite(squatter, `op-${randomUUID()}@test.local`, role).expect(403);
+      expect(res.body.code).toBe('EMAIL_NOT_VERIFIED');
+    }
+    // Nor promote someone already in the team, by either route (run-8 R8-01).
     const member = await memberOf(squatter.orgId, Role.Operator);
-    await request(server)
-      .put(`/org/members/${member.userId}/role`)
+    for (const role of [Role.Owner, Role.Administrator, Role.Veterinarian]) {
+      await request(server)
+        .put(`/org/members/${member.userId}/role`)
+        .set(auth(squatter))
+        .send({ role })
+        .expect(403);
+      const res = await request(server)
+        .post('/rbac/roles')
+        .set(auth(squatter))
+        .send({ userId: member.userId, role })
+        .expect(403);
+      expect(res.body.code).toBe('EMAIL_NOT_VERIFIED');
+    }
+    // Nor link a signer.
+    const signer = await request(server)
+      .post('/org/signers')
       .set(auth(squatter))
-      .send({ role: Role.Administrator })
+      .send({
+        role: 'accountant',
+        email: `cont-${randomUUID()}@test.local`,
+        fullName: 'Contador',
+        statutoryDeclaration: true,
+      })
       .expect(403);
+    expect(signer.body.code).toBe('EMAIL_NOT_VERIFIED');
+    expect(
+      await admin.userRole.findMany({
+        where: { organizationId: squatter.orgId, userId: member.userId },
+      }),
+    ).toEqual([expect.objectContaining({ role: Role.Operator })]);
     await request(server).get('/org/mercadopago/connect').set(auth(squatter)).expect(403);
+
+    // Once the mailbox is proven, the same promotion goes through.
+    await admin.authCredential.update({
+      where: { userId: squatter.userId },
+      data: { emailVerifiedAt: new Date() },
+    });
+    await request(server)
+      .post('/rbac/roles')
+      .set(auth(squatter))
+      .send({ userId: member.userId, role: Role.Administrator })
+      .expect(201);
   });
 
   it('run-6 R6-01: a planted co-Owner who already ACCEPTED loses that authority when the real owner recovers the account', async () => {
@@ -516,7 +555,19 @@ describe('Member invitations (R2-3, AF-017)', () => {
     ).email;
     const coOwner = await memberOf(squatted.orgId, Role.Owner);
     const coAdmin = await memberOf(squatted.orgId, Role.Administrator);
-    const keeper = await memberOf(squatted.orgId, Role.Operator);
+    const plantedOperator = await memberOf(squatted.orgId, Role.Operator);
+    const plantedVet = await memberOf(squatted.orgId, Role.Veterinarian);
+    const plantedAccountant = await memberOf(squatted.orgId, Role.ReadOnlyAuditor);
+    await admin.orgSignerDesignation.create({
+      data: {
+        organizationId: squatted.orgId,
+        userId: plantedAccountant.userId,
+        role: 'accountant',
+        designatedByUserId: squatted.userId,
+      },
+    });
+    // Before the recovery the planted members read the organization.
+    await request(server).get('/auth/me').set(auth(plantedOperator)).expect(200);
 
     await request(server).post('/auth/password-reset').send({ email }).expect(202);
     const start = Date.now();
@@ -533,21 +584,25 @@ describe('Member invitations (R2-3, AF-017)', () => {
       .send({ token: resetToken, password: 'la-clave-de-la-duena-real' })
       .expect(204);
 
-    // The planted co-Owner and Administrator are out at once and cannot
-    // remove the real owner; the operator keeps their place.
-    await request(server).get('/auth/me').set(auth(coOwner)).expect(401);
-    await request(server).get('/auth/me').set(auth(coAdmin)).expect(401);
+    // Everyone the squatter planted is out at once, whatever their role
+    // (run-8 R8-03), and cannot remove the real owner.
+    for (const planted of [coOwner, coAdmin, plantedOperator, plantedVet, plantedAccountant]) {
+      await request(server).get('/auth/me').set(auth(planted)).expect(401);
+    }
     await request(server).delete(`/org/members/${squatted.userId}`).set(auth(coOwner)).expect(401);
     const roles = await admin.userRole.findMany({ where: { organizationId: squatted.orgId } });
-    expect(roles.filter((r) => r.role === Role.Owner).map((r) => r.userId)).toEqual([
-      squatted.userId,
-    ]);
-    expect(roles.some((r) => r.userId === keeper.userId)).toBe(true);
+    expect(roles.map((r) => [r.userId, r.role])).toEqual([[squatted.userId, Role.Owner]]);
+    const signer = await admin.orgSignerDesignation.findFirstOrThrow({
+      where: { organizationId: squatted.orgId, userId: plantedAccountant.userId },
+    });
+    expect(signer.revokedAt).not.toBeNull();
+    // Their accounts stay (the audit names them) but they no longer get in.
+    expect(await admin.user.count({ where: { id: plantedOperator.userId } })).toBe(1);
     const audit = await admin.auditLog.findFirst({
       where: { organizationId: squatted.orgId, action: 'password_reset.completed' },
     });
     expect(audit?.metadata).toMatchObject({
-      unverifiedReclaim: { privilegedMembersDemoted: 2 },
+      unverifiedReclaim: { privilegedMembersDemoted: 2, membersRemoved: 5, signersRevoked: 1 },
     });
   });
 

@@ -309,6 +309,63 @@ describe('assertXlsxExpandsWithin (audit run-2 S-05)', () => {
       expect(() => assertXlsxExpandsWithin(zipWith(sheet(inner)))).not.toThrow();
     });
 
+    it('run-8 R8-02: rejects a defined-name range in xl/workbook.xml, however it is written', () => {
+      const book = (inner: string) =>
+        Buffer.from(
+          `<?xml version="1.0"?><workbook><definedNames>${inner}</definedNames></workbook>`,
+        );
+      for (const inner of [
+        '<definedName name="x">Hoja1!$A$1:$Z$200000</definedName>',
+        '<definedName name="x" localSheetId="0">\'Mi, hoja\'!A1:Z200000</definedName>',
+        '<x:definedName name="x">Hoja1!A1:B2,Hoja1!A1:Z200000</x:definedName>',
+        '<definedName name="x">Hoja1!&#65;1:Z2<!-- -->00000</definedName>',
+        '<definedName name="x"><![CDATA[Hoja1!A1:Z200000]]></definedName>',
+        '<definedName name="x">A1:A99999999</definedName>',
+      ]) {
+        expect(() => assertXlsxExpandsWithin(zipWith(book(inner)))).toThrow(XlsxTooLargeError);
+      }
+      // What ExcelJS does not expand (whole rows or columns, errors) counts as nothing.
+      expect(
+        expandedRangeCells(
+          '<definedName name="_xlnm.Print_Titles">Hoja1!$1:$1,Hoja1!$A:$A</definedName>' +
+            '<definedName name="f">OFFSET(Hoja1!$A$1,0,0)</definedName>' +
+            '<definedName name="e">Hoja1!#REF!</definedName>' +
+            '<definedName name="_xlnm._FilterDatabase" hidden="1">Hoja1!$A$1:$J$501</definedName>',
+        ),
+      ).toBe(5011); // 1 cell for the A1 inside OFFSET(…), which ExcelJS takes as a range
+    });
+
+    it('run-8 R8-02: the 6 KB defined-name bomb is caught before ExcelJS, a normal one loads', async () => {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Animales');
+      ws.addRow(['Nombre', 'Especie']);
+      wb.definedNames.add("'Animales'!$A$1:$B$1", 'encabezado');
+      const ok = Buffer.from(await wb.xlsx.writeBuffer());
+      expect(ok.toString('latin1')).not.toContain('A1:Z200000');
+      expect(() => assertXlsxExpandsWithin(ok)).not.toThrow();
+      const loaded = new ExcelJS.Workbook();
+      await loaded.xlsx.load(ok as unknown as ExcelJS.Buffer);
+      expect(loaded.definedNames.getRanges('encabezado').ranges).toHaveLength(1);
+
+      // JSZip is ExcelJS's own dependency (not one of the API's).
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const JSZip = require(require.resolve('jszip', { paths: [require.resolve('exceljs')] })) as {
+        loadAsync(data: Buffer): Promise<{
+          file(name: string): { async(type: 'string'): Promise<string> } | null;
+          file(name: string, data: string): unknown;
+          generateAsync(options: { type: 'nodebuffer'; compression: 'DEFLATE' }): Promise<Buffer>;
+        }>;
+      };
+      const zip = await JSZip.loadAsync(ok);
+      const xml = await zip.file('xl/workbook.xml')!.async('string');
+      zip.file('xl/workbook.xml', xml.replace('$A$1:$B$1', '$A$1:$Z$200000'));
+      const bomb = Buffer.from(
+        await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }),
+      );
+      expect(bomb.length).toBeLessThan(20_000);
+      expect(() => assertXlsxExpandsWithin(bomb)).toThrow(XlsxTooLargeError);
+    });
+
     it('a real ExcelJS workbook with a merged header still loads', async () => {
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet('Animales');

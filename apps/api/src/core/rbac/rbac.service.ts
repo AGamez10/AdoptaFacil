@@ -6,10 +6,12 @@ import {
 } from '@nestjs/common';
 import type { Prisma, UserRole as UserRoleRow } from '@prisma/client';
 import { Role, type RoleAssignment } from '@adoptafacil/contracts';
+import { assertMailboxProven } from '../auth/mailbox-proof';
 import { AuditService } from '../audit/audit.service';
 import { PlansService } from '../plans/plans.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TenantContextService } from '../tenant/tenant-context.service';
+import { revokeInvitationsIssuedBy } from './issued-invitations';
 
 function toRoleAssignment(row: UserRoleRow): RoleAssignment {
   return {
@@ -58,6 +60,10 @@ export class RbacService {
     // Leído antes de abrir la transacción (como en las invitaciones).
     const plan = this.plans.enforced ? await this.plans.effectivePlan(organizationId) : null;
     return this.prisma.withTenant(async (tx) => {
+      // Run-8 R8-01: the same proof as inviting or changing a role in
+      // Organización → Equipo. Without it an unproven registrant invited an
+      // accomplice as Operator and made them Owner here.
+      await assertMailboxProven(tx, actorUserId);
       if (role === Role.Owner) {
         const actorIsOwner = await tx.userRole.findFirst({
           where: { userId: actorUserId, role: Role.Owner },
@@ -131,6 +137,9 @@ export class RbacService {
         }
       }
       const { count } = await tx.userRole.deleteMany({ where: { userId, role } });
+      if (count > 0 && (role === Role.Owner || role === Role.Administrator)) {
+        await revokeInvitationsIssuedBy(tx, organizationId, userId);
+      }
       if (count > 0) {
         await this.audit.recordWithTx(tx, {
           organizationId,

@@ -21,6 +21,7 @@ const MAX_ENTRIES = 1000;
  * rows stays far below this cap.
  */
 export const XLSX_MAX_RANGE_CELLS = 20_000;
+// Run-8 R8-02: `<definedName>` ranges count too (see `definedNameCells`).
 
 export class XlsxTooLargeError extends Error {}
 export class XlsxMalformedError extends Error {}
@@ -132,7 +133,7 @@ export function assertXlsxExpandsWithin(
     // part is a sheet, so a sheet can live under any path.
     rangeCells += expandedRangeCells(content.toString('latin1'));
     if (rangeCells > XLSX_MAX_RANGE_CELLS) {
-      throw new XlsxTooLargeError('merged or validated ranges over the limit');
+      throw new XlsxTooLargeError('merged, validated or named ranges over the limit');
     }
   }
   if (p !== eocd || seen !== entries) {
@@ -185,9 +186,61 @@ function cellsInRef(ref: string): number {
   return cols * rows;
 }
 
-/** How many cells ExcelJS would create for the merges and validations in `xml`. */
+/**
+ * Run-8 R8-02: a workbook-level `<definedName>` (in `xl/workbook.xml`) is
+ * expanded cell by cell too, and its range is the element's TEXT, not an
+ * attribute: `<definedName name="x">Hoja1!$A$1:$Z$200000</definedName>`.
+ */
+const DEFINED_NAME =
+  /<(?:[\w.-]+:)?definedName(?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*\s*>([\s\S]*?)<\/(?:[\w.-]+:)?definedName\s*>/g;
+
+/** A `Hoja!A1:B2` shaped item that `cellsInRef` cannot bound (huge row/column). */
+const LOOSE_RANGE = /^\$?[A-Za-z]+\$?\d+(?::\$?[A-Za-z]+\$?\d+)?$/;
+
+/** Splits the defined-name text on commas outside a quoted sheet name. */
+function definedNameItems(text: string): string[] {
+  const items: string[] = [];
+  let current = '';
+  let quoted = false;
+  for (const ch of text) {
+    if (ch === "'") quoted = !quoted;
+    if (ch === ',' && !quoted) {
+      items.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  items.push(current);
+  return items;
+}
+
+/** Cells ExcelJS creates for one defined name. Formulas, whole rows or
+ *  columns and errors are not expanded by ExcelJS, so they count as 0. */
+function definedNameCells(inner: string): number {
+  // As the XML parser joins it: comments dropped, CDATA kept, entities decoded.
+  const text = decodeXmlAttribute(
+    inner
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+      .replace(/<[^>]*>/g, ''),
+  );
+  let cells = 0;
+  for (const item of definedNameItems(text)) {
+    const ref = item.trim().replace(/^(?:'(?:[^']|'')*'|[^!']*)!/, '');
+    if (LOOSE_RANGE.test(ref)) cells += cellsInRef(ref);
+  }
+  return cells;
+}
+
+/** How many cells ExcelJS would create for the merges, validations and
+ *  defined names in `xml`. */
 export function expandedRangeCells(xml: string): number {
   let cells = 0;
+  for (const name of xml.matchAll(DEFINED_NAME)) {
+    cells += definedNameCells(name[1] ?? '');
+    if (cells > XLSX_MAX_RANGE_CELLS) return cells;
+  }
   for (const [tags, values] of RANGE_ATTRIBUTES) {
     for (const tag of xml.matchAll(tags)) {
       for (const match of (tag[1] ?? '').matchAll(values)) {

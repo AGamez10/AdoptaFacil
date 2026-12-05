@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { purgeOrganizations } from './support/cleanup';
+import { verifyTestMailbox } from './support/organization-status';
 import { SIGNATURE_PNG, registerOwnSignature } from './support/signers';
 import { LEGAL_ORG } from './support/legal';
 
@@ -99,6 +100,7 @@ describe('E2E real SMTP: signature request reaches the reviewer mailbox', () => 
       userId: res.body.user.id,
       orgId: res.body.user.organizationId,
     };
+    await verifyTestMailbox(admin, res.body.user.organizationId);
     orgIds.push(owner.orgId);
     const auth = { Authorization: `Bearer ${owner.token}` };
     await admin.organizationProfile.upsert({

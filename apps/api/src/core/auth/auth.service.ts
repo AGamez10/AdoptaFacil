@@ -43,6 +43,9 @@ type UnprovenReclaim = {
   invitationsRevoked: number;
   mercadopagoDisconnected: boolean;
   privilegedMembersDemoted: number;
+  /** Run-8 R8-03: everyone else in the team, whatever their role. */
+  membersRemoved: number;
+  signersRevoked: number;
 };
 
 /** How long a password-reset token stays valid (short-lived, single-use). */
@@ -714,9 +717,9 @@ export class AuthService {
    * account before may have planted authority in the organization. What can
    * move money or bring people in is reset: pending invitations are revoked
    * and the Mercado Pago connection is removed (the owner reconnects their own
-   * account in a minute). Team members stay, listed in Organización → Equipo.
-   * Invited members are verified when they accept (they opened the emailed
-   * invitation), so this only reaches the account that registered the
+   * account in a minute). Everyone else in the team leaves (run-8 R8-03, see
+   * below). Invited members are verified when they accept (they opened the
+   * emailed invitation), so this only reaches the account that registered the
    * organization (run-5 H4).
    */
   private async resetUnprovenAuthority(
@@ -736,26 +739,42 @@ export class AuthService {
     const connection = await tx.organizationMercadoPagoConnection.deleteMany({
       where: { organizationId: credential.organizationId },
     });
-    // Run-6 R6-01: a co-Owner or Administrator who already ACCEPTED could only
-    // have been brought in by the unproven account (R6-01 now blocks that, but
-    // rows from before stay). They lose that authority and their sessions; the
-    // real owner gives it back to whoever deserves it.
-    const planted = await tx.userRole.findMany({
+    // Run-6 R6-01 / run-8 R8-03: an unproven account cannot bring anyone in
+    // (no invitation, role or signer without a proven mailbox), so everyone
+    // else in the team, whatever their role, could only have been planted by
+    // whoever held the account. They all leave: roles, express permissions,
+    // signer designations and sessions. The real owner invites back whoever
+    // deserves it. Their accounts and history stay (the audit names them).
+    const now = new Date();
+    const others = await tx.userRole.findMany({
+      where: { organizationId: credential.organizationId, userId: { not: credential.userId } },
+      select: { userId: true, role: true },
+    });
+    const privilegedMembersDemoted = new Set(
+      others
+        .filter((r) => r.role === Role.Owner || r.role === Role.Administrator)
+        .map((r) => r.userId),
+    ).size;
+    const signers = await tx.orgSignerDesignation.findMany({
       where: {
         organizationId: credential.organizationId,
+        revokedAt: null,
         userId: { not: credential.userId },
-        role: { in: [Role.Owner, Role.Administrator] },
       },
-      select: { userId: true },
+      select: { id: true, userId: true },
     });
-    const plantedUserIds = [...new Set(planted.map((r) => r.userId))];
+    const plantedUserIds = [
+      ...new Set([...others.map((r) => r.userId), ...signers.map((d) => d.userId)]),
+    ];
+    if (signers.length > 0) {
+      await tx.orgSignerDesignation.updateMany({
+        where: { id: { in: signers.map((d) => d.id) } },
+        data: { revokedAt: now, revokedByUserId: credential.userId },
+      });
+    }
     if (plantedUserIds.length > 0) {
       await tx.userRole.deleteMany({
-        where: {
-          organizationId: credential.organizationId,
-          userId: { in: plantedUserIds },
-          role: { in: [Role.Owner, Role.Administrator] },
-        },
+        where: { organizationId: credential.organizationId, userId: { in: plantedUserIds } },
       });
       await tx.memberPermissionGrant.deleteMany({
         where: { organizationId: credential.organizationId, userId: { in: plantedUserIds } },
@@ -763,13 +782,15 @@ export class AuthService {
       await tx.refreshToken.deleteMany({ where: { userId: { in: plantedUserIds } } });
       await tx.authCredential.updateMany({
         where: { userId: { in: plantedUserIds } },
-        data: { sessionsRevokedAt: new Date() },
+        data: { sessionsRevokedAt: now },
       });
     }
     return {
       invitationsRevoked: invitations.count,
       mercadopagoDisconnected: connection.count > 0,
-      privilegedMembersDemoted: plantedUserIds.length,
+      privilegedMembersDemoted,
+      membersRemoved: plantedUserIds.length,
+      signersRevoked: signers.length,
     };
   }
 
