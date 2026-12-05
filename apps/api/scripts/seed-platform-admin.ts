@@ -72,6 +72,9 @@ loadRootEnv();
 // regardless of whether this runs via the root wrapper or apps/api directly.
 const rawArgs = process.argv.slice(2).filter((arg) => arg !== '--');
 const rotatePassword = rawArgs.includes('--rotate-password');
+/** Run-7 R7-03: making an EXISTING account that is not platform staff yet into
+ *  platform staff is explicit, and resets everything its creator could know. */
+const promoteExisting = rawArgs.includes('--promote-existing');
 const [argEmail, argPassword, argName] = rawArgs.filter((arg) => !arg.startsWith('--'));
 
 /** Placeholders that pass the length rule but must never protect a platform
@@ -181,7 +184,42 @@ async function main(): Promise<void> {
       console.log(`[seed:admin] Ya existe una credencial para ${email} — no se duplica.`);
       userId = existing.userId;
       organizationId = existing.organizationId;
-      if (rotatePassword) {
+      // Run-7 R7-03: anyone can register any address first. An account that is
+      // not platform staff already is never promoted silently: whoever created
+      // it would keep their password (and their second factor).
+      const staff = await prisma.userRole.count({
+        where: { userId, role: { in: [...PLATFORM_ROLES] } },
+      });
+      if (staff === 0) {
+        if (!promoteExisting) {
+          fail(
+            `${email} ya tiene una cuenta que NO es del equipo de plataforma (alguien la registró ` +
+              'antes). No se le dan permisos de plataforma. Usa otro correo, o, si de verdad es tuya, ' +
+              'repite con --promote-existing: se cambia la contraseña por la que escribiste, se cierran ' +
+              'sus sesiones y se borra su verificación en dos pasos.',
+          );
+        }
+        await prisma.$transaction([
+          prisma.authCredential.update({
+            where: { id: existing.id },
+            data: {
+              passwordHash: await passwords.hash(password),
+              sessionsRevokedAt: new Date(),
+              googleSub: null,
+              authProvider: 'password',
+            },
+          }),
+          prisma.refreshToken.updateMany({
+            where: { userId, revokedAt: null },
+            data: { revokedAt: new Date() },
+          }),
+          prisma.authMfaFactor.deleteMany({ where: { userId } }),
+        ]);
+        console.log(
+          `[seed:admin] ${email} pasa al equipo de plataforma: contraseña reemplazada, sesiones ` +
+            'cerradas y verificación en dos pasos borrada (se activa de nuevo al entrar).',
+        );
+      } else if (rotatePassword) {
         await prisma.authCredential.update({
           where: { id: existing.id },
           data: { passwordHash: await passwords.hash(password) },
