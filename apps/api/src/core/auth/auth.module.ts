@@ -1,3 +1,4 @@
+import { authCsrfShield } from './auth-csrf-shield';
 import cookieParser from 'cookie-parser';
 import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -74,5 +75,6 @@ export class AuthModule implements NestModule {
   // need to parse cookies app-wide for every other module's requests.
   configure(consumer: MiddlewareConsumer): void {
     consumer.apply(cookieParser()).forRoutes('auth');
+    consumer.apply(authCsrfShield).forRoutes('auth');
   }
 }
