@@ -6,6 +6,7 @@ import {
   FormalizationState,
   OrganizationCapability,
   formalizationRequiredError,
+  computeOrganizationCapabilities,
   isCapabilityEnabled,
   rteReminderStage,
   rteValidUntilFrom,
@@ -22,18 +23,33 @@ describe('matriz estado formal → funciones', () => {
     expect(isCapabilityEnabled(C.MarketplaceSales, S.ESAL_RTE, false)).toBe(true);
   });
 
-  it('lo que protege al animal y el recaudo quedan para todos, también informales', () => {
+  it('lo que protege al animal queda para todos, también informales', () => {
+    for (const capability of [C.PublicPortal, C.AdoptionContracts, C.VolunteerConstancy]) {
+      expect(isCapabilityEnabled(capability, S.Informal, false)).toBe(true);
+    }
+  });
+
+  it('cobrar (donaciones, campañas, apadrinamientos y su comprobante) se habilita desde Formalizada', () => {
     for (const capability of [
-      C.PublicPortal,
-      C.AdoptionContracts,
       C.ReceiveDonations,
       C.FundraisingCampaigns,
       C.Sponsorships,
       C.DonationReceipt,
-      C.VolunteerConstancy,
     ]) {
-      expect(isCapabilityEnabled(capability, S.Informal, false)).toBe(true);
+      expect(isCapabilityEnabled(capability, S.Informal, false)).toBe(false);
+      expect(isCapabilityEnabled(capability, S.EnProceso, false)).toBe(false);
+      expect(isCapabilityEnabled(capability, S.Formalizada, false)).toBe(true);
+      expect(isCapabilityEnabled(capability, S.ESAL, false)).toBe(true);
+      expect(isCapabilityEnabled(capability, S.ESAL_RTE, true)).toBe(true);
     }
+  });
+
+  it('En proceso ve que al formalizarse desbloquea los cobros', () => {
+    const next = computeOrganizationCapabilities(S.EnProceso, false).next;
+    expect(next?.state).toBe(S.Formalizada);
+    expect(next?.unlocks).toEqual(
+      expect.arrayContaining([C.ReceiveDonations, C.FundraisingCampaigns, C.Sponsorships]),
+    );
   });
 
   it('una ESAL con RTE vencido se trata como ESAL', () => {
