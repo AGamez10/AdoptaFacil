@@ -12,7 +12,7 @@ export PLATFORM_ADMIN_EMAIL PLATFORM_ADMIN_NAME PLATFORM_ADMIN_PASSWORD
 sudo -E docker compose -f deploy/compose.yaml --env-file deploy/.env run --rm --no-deps \
   --entrypoint "" \
   -e PLATFORM_ADMIN_EMAIL -e PLATFORM_ADMIN_NAME -e PLATFORM_ADMIN_PASSWORD \
-  migrate sh -c 'cd /repo/apps/api && /repo/node_modules/.bin/ts-node --transpile-only scripts/seed-platform-admin.ts --rotate-password'
+  migrate sh -c 'cd /repo/apps/api && /repo/apps/api/node_modules/.bin/ts-node --transpile-only scripts/seed-platform-admin.ts --rotate-password'
 
 unset PLATFORM_ADMIN_PASSWORD
 echo "Listo. Repite con el siguiente administrador."
