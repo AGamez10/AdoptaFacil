@@ -650,7 +650,7 @@ function renderHtml(template, page, { canonical }) {
     .filter(Boolean)
     .join('\n    ');
   const body =
-    `<main><h1>${esc(page.heading)}</h1><p>${esc(page.text)}</p>` +
+    `<main class="af-seo"><h1>${esc(page.heading)}</h1><p>${esc(page.text)}</p>` +
     (page.links.length
       ? `<ul>${page.links.map(([label, href]) => `<li><a href="${esc(href)}">${esc(label)}</a></li>`).join('')}</ul>`
       : '') +
