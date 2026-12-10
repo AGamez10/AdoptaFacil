@@ -208,8 +208,9 @@ describe('Document verification + capabilities (M01)', () => {
 
     const informal = await get();
     expect(informal.body.state).toBe('informal');
-    expect(enabled(informal.body)).toContain('receive_donations');
-    expect(enabled(informal.body)).toContain('donation_receipt');
+    // Regla del dueño (2026-11-07): Informal no cobra; se activa al ser Formalizada.
+    expect(enabled(informal.body)).not.toContain('receive_donations');
+    expect(enabled(informal.body)).not.toContain('donation_receipt');
     expect(enabled(informal.body)).not.toContain('donation_tax_certificate');
     expect(informal.body.next.state).toBe('en_proceso');
 

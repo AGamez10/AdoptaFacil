@@ -91,37 +91,38 @@ export const CAPABILITY_RULES: readonly CapabilityRule[] = [
   },
   {
     capability: C.ReceiveDonations,
-    minState: S.Informal,
+    minState: S.Formalizada,
     legalEffect: 'none',
     description:
-      'Recibir donaciones en la cuenta propia. Si es informal, el dinero llega a la persona responsable.',
+      'Recibir donaciones en la cuenta propia de la organización. Se activa al ser Formalizada: el dinero llega completo, 1:1, a una persona jurídica.',
     basis:
-      'Decisión de producto: los informales sí recaudan. Para una persona natural la donación es ingreso propio (ET art. 302).',
+      'Regla del dueño (2026-11-07): solo cobra una persona jurídica aprobada (formalizada, ESAL o ESAL con RTE). El dinero llega directo a su cuenta, así que suspenderla es la única palanca contra el fraude.',
     pendingReview: ['abogado', 'contador'],
   },
   {
     capability: C.FundraisingCampaigns,
-    minState: S.Informal,
+    minState: S.Formalizada,
     legalEffect: 'none',
-    description: 'Campañas con meta pública y avance visible.',
-    basis: 'Igual que recibir donaciones; transparencia del avance en el portal.',
+    description: 'Campañas con meta pública y avance visible. Se activan al ser Formalizada.',
+    basis: 'Igual que recibir donaciones: una campaña cobra en línea.',
     pendingReview: ['abogado'],
   },
   {
     capability: C.Sponsorships,
-    minState: S.Informal,
+    minState: S.Formalizada,
     legalEffect: 'none',
-    description: 'Apadrinamientos con aporte recurrente.',
-    basis: 'Igual que recibir donaciones.',
+    description: 'Apadrinamientos con aporte recurrente. Se activan al ser Formalizada.',
+    basis: 'Igual que recibir donaciones: un apadrinamiento cobra en línea.',
     pendingReview: ['abogado'],
   },
   {
     capability: C.DonationReceipt,
-    minState: S.Informal,
+    minState: S.Formalizada,
     legalEffect: 'none',
     description:
       'Comprobante de donación que dice expresamente que no sirve para beneficio tributario.',
-    basis: 'Constancia privada; no es el certificado del art. 125-3 ET.',
+    basis:
+      'Constancia privada; no es el certificado del art. 125-3 ET. Solo existe si la organización recibe donaciones.',
     pendingReview: ['abogado'],
   },
   {
