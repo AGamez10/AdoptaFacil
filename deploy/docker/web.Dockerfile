@@ -23,6 +23,11 @@ ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH HUSKY=0 CI=true
 RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
 WORKDIR /repo
 COPY . .
+# Los textos legales se empaquetan desde docs/legal (import.meta.glob): si el
+# contexto de build los dejó fuera (.dockerignore), la web sale sin términos ni
+# políticas y sin ningún error. Se corta aquí.
+RUN ls docs/legal/terminos/*.md docs/legal/politica-de-datos/*.md >/dev/null 2>&1 \
+    || (echo "Faltan los textos legales (docs/legal) en el contexto de build: revisa .dockerignore" >&2; exit 1)
 RUN pnpm install --frozen-lockfile
 ARG VITE_API_URL
 ARG VITE_PORTAL_BASE_DOMAIN=

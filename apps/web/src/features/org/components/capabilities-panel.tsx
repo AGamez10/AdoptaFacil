@@ -103,6 +103,15 @@ export function CapabilitiesPanel({ refreshKey = 0 }: { refreshKey?: number }) {
           </section>
         )}
 
+        {informal && (
+          <p className={styles.next__docs} data-testid="collection-locked-note">
+            Las donaciones en línea, las campañas con meta y los apadrinamientos se activan cuando
+            tu organización sea Formalizada: el dinero llega completo a la cuenta propia de una
+            persona jurídica aprobada. Mientras tanto puedes publicar animales, gestionar adopciones
+            y recibir voluntarios.
+          </p>
+        )}
+
         {informal && <HowToFormalize />}
       </CardContent>
     </Card>

@@ -21,6 +21,18 @@ import { isProfileGateCancelled, useProfileGate } from '../../auth/components/pr
 import { useSession } from '../../../shell/auth';
 import { validateEmail, validateRequired } from '../../auth/validation';
 import { createAdoptionRequest } from '../api/adoptions-api';
+import {
+  AdoptionQuestionnaireFields,
+  adoptionQuestionnaireFieldId,
+} from '../components/adoption-questionnaire-fields';
+import {
+  EMPTY_QUESTIONNAIRE,
+  QUESTIONNAIRE_FIELD_ORDER,
+  toQuestionnaireInput,
+  validateQuestionnaire,
+  type QuestionnaireDraft,
+  type QuestionnaireField,
+} from '../model/adoption-questionnaire-form';
 
 interface AdoptionTarget {
   organizationId: string;
@@ -56,7 +68,10 @@ function useAdoptionTarget(): AdoptionTarget | null {
 
 /**
  * `/adopciones/solicitar` — postulación de adopción de una PERSONA autenticada
- * (§M04, RF10). Mensaje mínimo argumentado; el backend impone unicidad (una
+ * (§M04, RF10). Solicitud ESTÁNDAR: motivación + cuestionario de evaluación
+ * (solicitante, hogar, experiencia, expectativas, recursos y autorización de
+ * datos). Las cláusulas y compromisos NO van aquí: son del contrato, que se
+ * genera al aprobar y toma de la solicitud lo que necesita. Mensaje mínimo argumentado; el backend impone unicidad (una
  * solicitud activa por animal) y el conflicto de interés (no adoptar de tu propia
  * organización). Dato personal bajo Ley 1581.
  */
@@ -71,6 +86,7 @@ export function AdoptionRequestPage() {
   const [email, setEmail] = useState(user?.email ?? '');
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
+  const [questionnaire, setQuestionnaire] = useState<QuestionnaireDraft>(EMPTY_QUESTIONNAIRE);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [touched, setTouched] = useState<{ fullName?: boolean; email?: boolean }>({});
@@ -82,7 +98,15 @@ export function AdoptionRequestPage() {
   const showEmailError = touched.email || attemptedSubmit ? emailError : undefined;
 
   const remaining = Math.max(0, ADOPTION_MESSAGE_MIN_LENGTH - message.trim().length);
-  const canSubmit = Boolean(target) && remaining === 0 && !fullNameError && !emailError;
+  const questionnaireErrors = validateQuestionnaire(questionnaire);
+  const questionnaireValid = Object.keys(questionnaireErrors).length === 0;
+  const canSubmit =
+    Boolean(target) && remaining === 0 && !fullNameError && !emailError && questionnaireValid;
+
+  const updateQuestionnaire = <K extends QuestionnaireField>(
+    field: K,
+    value: QuestionnaireDraft[K],
+  ) => setQuestionnaire((prev) => ({ ...prev, [field]: value }));
 
   if (!target) {
     return (
@@ -99,6 +123,30 @@ export function AdoptionRequestPage() {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setAttemptedSubmit(true);
+    if (!canSubmit) {
+      // Lleva el foco a la primera respuesta pendiente (formulario largo).
+      const first = !questionnaireValid
+        ? QUESTIONNAIRE_FIELD_ORDER.find((f) => questionnaireErrors[f])
+        : undefined;
+      const id = fullNameError
+        ? 'adoption-full-name'
+        : emailError
+          ? 'adoption-email'
+          : remaining > 0
+            ? 'adoption-message'
+            : first
+              ? adoptionQuestionnaireFieldId(first)
+              : undefined;
+      const el = id ? document.getElementById(id) : null;
+      el?.scrollIntoView?.({ block: 'center' });
+      (el?.matches('fieldset') ? el.querySelector('input') : el)?.focus();
+      toast({
+        title: 'Faltan respuestas',
+        description: 'Revisa los campos marcados antes de enviar la solicitud.',
+        variant: 'destructive',
+      });
+      return;
+    }
     void submit();
   };
 
@@ -120,6 +168,7 @@ export function AdoptionRequestPage() {
               phone: phone.trim() || undefined,
             },
             message: message.trim(),
+            questionnaire: toQuestionnaireInput(questionnaire),
           }),
         'Para solicitar la adopción necesitamos tu teléfono, documento de identidad y dirección.',
       );
@@ -147,7 +196,7 @@ export function AdoptionRequestPage() {
     <PageContainer>
       <PageHeader
         title="Solicitar adopción"
-        description={`Postulación para ${target.animal.name}.`}
+        description={`Postulación para ${target.animal.name}. La organización usa tus respuestas para conocerte y evaluar la adopción; los compromisos se firman después, en el contrato.`}
       />
       <Card>
         <CardHeader>
@@ -215,7 +264,7 @@ export function AdoptionRequestPage() {
                   />
                 </label>
               </div>
-              <label className="space-y-1.5 text-sm font-medium" htmlFor="adoption-message">
+              <label className="block space-y-1.5 text-sm font-medium" htmlFor="adoption-message">
                 ¿Por qué quieres adoptar a {target.animal.name}?
               </label>
               <textarea
@@ -230,7 +279,14 @@ export function AdoptionRequestPage() {
                   ? `Faltan ${remaining} caracteres (mínimo ${ADOPTION_MESSAGE_MIN_LENGTH}).`
                   : 'Mensaje listo.'}
               </p>
-              <Button type="submit" disabled={!canSubmit || submitting}>
+              <AdoptionQuestionnaireFields
+                draft={questionnaire}
+                errors={questionnaireErrors}
+                showErrors={attemptedSubmit}
+                animalName={target.animal.name}
+                onChange={updateQuestionnaire}
+              />
+              <Button type="submit" disabled={submitting}>
                 {submitting ? 'Enviando…' : 'Enviar solicitud'}
               </Button>
             </form>

@@ -2,11 +2,19 @@
 # Prueba de humo DESPUÉS de desplegar, contra el dominio público real.
 # Sale con 1 si algo falla. No crea datos ni mueve dinero.
 #   deploy/scripts/smoke.sh            # usa APP_DOMAIN de deploy/.env
-#   EXPECT_PAYMENTS=true deploy/scripts/smoke.sh   # cuando los pagos ya estén encendidos
+#   EXPECT_PAYMENTS=true deploy/scripts/smoke.sh   # fuerza lo esperado de los pagos
+# Sin EXPECT_PAYMENTS se espera lo que diga FEATURE_PAYMENTS (de deploy/.env o,
+# si no está ahí, de deploy/api.env, que es donde lo lee la API); sin ninguno, false.
 . "$(dirname "$0")/lib.sh"
 
 BASE="https://$APP_DOMAIN"
-EXPECT_PAYMENTS="${EXPECT_PAYMENTS:-false}"
+if [ -z "${EXPECT_PAYMENTS:-}" ]; then
+  if [ -z "${FEATURE_PAYMENTS:-}" ] && [ -f "$DEPLOY_DIR/api.env" ]; then
+    FEATURE_PAYMENTS="$(sed -n 's/^[[:space:]]*FEATURE_PAYMENTS[[:space:]]*=[[:space:]]*//p' "$DEPLOY_DIR/api.env" | tail -n1 | tr -d '"'"'"'\r[:space:]')"
+  fi
+  # La API solo trata "true" como encendido (featureFlag en env.validation.ts).
+  [ "${FEATURE_PAYMENTS:-}" == "true" ] && EXPECT_PAYMENTS=true || EXPECT_PAYMENTS=false
+fi
 fails=0
 ok() { echo "  OK   $*"; }
 ko() { echo "  FALLA $*"; fails=$((fails + 1)); }

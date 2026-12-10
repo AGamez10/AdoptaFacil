@@ -170,12 +170,21 @@ describe('Panel de funciones de la organización', () => {
           rteVigente: false,
           capabilities: [
             {
-              capability: 'receive_donations',
+              capability: 'volunteer_constancy',
               enabled: true,
+              legalEffect: 'none',
+              description: 'Constancia de horas.',
+              basis: '',
+              unlocksAt: 'informal',
+              pendingReview: [],
+            },
+            {
+              capability: 'receive_donations',
+              enabled: false,
               legalEffect: 'none',
               description: 'Recibir donaciones.',
               basis: '',
-              unlocksAt: 'informal',
+              unlocksAt: 'formalizada',
               pendingReview: [],
             },
             {
@@ -201,7 +210,12 @@ describe('Panel de funciones de la organización', () => {
     });
 
     const panel = await screen.findByTestId('capabilities-panel');
-    expect(within(panel).getByText('Recibir donaciones en tu cuenta')).toBeInTheDocument();
+    expect(within(panel).getByText('Constancia de voluntariado')).toBeInTheDocument();
+    // Informal no cobra: el panel no lo promete y dice cuándo se activa.
+    expect(within(panel).queryByText('Recibir donaciones en tu cuenta')).not.toBeInTheDocument();
+    expect(within(panel).getByTestId('collection-locked-note')).toHaveTextContent(
+      /se activan cuando tu organización sea Formalizada/,
+    );
     expect(
       within(panel).queryByText('Certificado de donación con beneficio tributario'),
     ).not.toBeInTheDocument();

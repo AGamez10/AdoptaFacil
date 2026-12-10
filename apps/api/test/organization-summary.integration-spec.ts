@@ -10,6 +10,7 @@ import { purgeOrganizations } from './support/cleanup';
 import { completeTestProfile } from './support/profile';
 import { approveTestOrganization, formalizeTestOrganization } from './support/organization-status';
 import { LEGAL_PERSON, LEGAL_ORG } from './support/legal';
+import { VALID_ADOPTION_QUESTIONNAIRE } from './support/adoption-questionnaire';
 
 /**
  * S2-08 (M13) minimal organization summary: GET /org/summary aggregates
@@ -156,6 +157,7 @@ describe('Organization summary (S2-08, M13)', () => {
       animalSnapshot: { animalId, name: 'ParaSolicitudes', species: 'dog' },
       applicant: { fullName: 'Solicitante', email: 'solicitante@test.local' },
       message: 'Quiero adoptar a este animal, tengo espacio y experiencia previa con perros.',
+      questionnaire: VALID_ADOPTION_QUESTIONNAIRE,
     });
     const req1 = await request(server)
       .post('/adoptions')

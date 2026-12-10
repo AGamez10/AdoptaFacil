@@ -27,6 +27,9 @@ model AdoptionRequest {
   /// Contacto del solicitante (AdoptionApplicant; dato personal Ley 1581).
   applicant       Json
   message         String
+  /// Cuestionario estándar de evaluación (AdoptionQuestionnaire; dato personal
+  /// Ley 1581). NULL en solicitudes anteriores al cuestionario.
+  questionnaire   Json?
   /// AdoptionStatus como texto (sin enum en runtime; ver nota CJS del contrato).
   status          String   @default("new")
   /// Puntos de integración tipados (T-028b / T-028c); nulos en este corte.

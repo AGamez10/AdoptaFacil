@@ -13,6 +13,7 @@ import { purgeOrganizations } from './support/cleanup';
 import { completeTestProfile } from './support/profile';
 import { approveTestOrganization } from './support/organization-status';
 import { LEGAL_PERSON, LEGAL_ORG } from './support/legal';
+import { VALID_ADOPTION_QUESTIONNAIRE } from './support/adoption-questionnaire';
 
 /** A minimal but genuinely valid 1x1 PNG — `embedPng` must accept it. Same
  *  constant already used by `legal-representative`/`volunteering` specs. */
@@ -183,6 +184,7 @@ describe('Adoption contracts (M04: contract + signature, nuevo requerimiento)', 
         animalSnapshot: { animalId, name: 'Firulais', species: 'dog' },
         applicant: { fullName: 'Persona Adoptante', email: 'adoptante@test.local' },
         message: longMessage,
+        questionnaire: VALID_ADOPTION_QUESTIONNAIRE,
       })
       .expect(201);
     requestId = req.body.id;
@@ -229,6 +231,8 @@ describe('Adoption contracts (M04: contract + signature, nuevo requerimiento)', 
     expect(data.animalSex).toBe('male');
     expect(data.animalAgeYears).toBe(2);
     expect(data.adopterDocumentNumber).toBe('1000000000');
+    // The request already asked the document type: the contract takes it from there.
+    expect(data.adopterDocumentType).toBe('CC');
     expect(data.adopterAddress).toMatch(/Bogotá/);
     // Plantilla v2 (texto revisado): la organización real como cedente (no
     // "Adopta Fácil"), 12 meses de seguimiento con el plan ligero por defecto
@@ -372,6 +376,7 @@ describe('Adoption contracts (M04: contract + signature, nuevo requerimiento)', 
         animalSnapshot: { animalId: bareAnimal.body.id, name: 'Luna', species: 'cat' },
         applicant: { fullName: 'Persona Adoptante', email: 'adoptante@test.local' },
         message: longMessage,
+        questionnaire: VALID_ADOPTION_QUESTIONNAIRE,
       })
       .expect(201);
     await request(server)
@@ -738,6 +743,7 @@ describe('Adoption contracts (M04: contract + signature, nuevo requerimiento)', 
         animalSnapshot: { animalId: animal.body.id, name: 'Toby', species: 'dog' },
         applicant: { fullName: 'Persona Adoptante', email: 'adoptante@test.local' },
         message: longMessage,
+        questionnaire: VALID_ADOPTION_QUESTIONNAIRE,
       })
       .expect(201);
     for (const targetStatus of ['in_review', 'approved']) {
