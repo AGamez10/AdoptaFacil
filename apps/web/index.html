@@ -32,7 +32,20 @@
     <!--seo-head-->
   </head>
   <body>
-    <div id="root"><!--seo-body--></div>
+    <!--
+      #root trae el contenido SEO prerenderizado (texto y enlaces, sin clases)
+      para buscadores y para quien navega sin JavaScript. Con JavaScript, el
+      telón .af-boot lo tapa con la marca hasta que React monta y reemplaza
+      todo #root: así nadie ve la página "sin estilos" mientras carga. Los
+      estilos están en src/index.css (cargan en el <head>, antes de pintar).
+    -->
+    <div id="root">
+      <div class="af-boot" aria-hidden="true">
+        <img class="af-boot__logo" src="/icons/icon-192.png" width="72" height="72" alt="" />
+        <span class="af-boot__dots"><span></span><span></span><span></span></span>
+      </div>
+      <!--seo-body-->
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
