@@ -403,6 +403,32 @@ async function main() {
       applicant: { fullName: 'Prueba de humo', email: PERSON_EMAIL },
       message:
         'Prueba de humo automatizada: tengo espacio, tiempo y experiencia para cuidarlo bien.',
+      questionnaire: {
+        documentType: 'CC',
+        city: 'Bogotá',
+        howHeard: 'adoptafacil',
+        reference: { fullName: 'Referencia de humo', relationship: 'Hermana', phone: '3000000001' },
+        referenceInformed: true,
+        housingType: 'house',
+        housingTenure: 'owned',
+        householdSize: 2,
+        hasChildren: false,
+        householdAgrees: true,
+        enoughSpace: true,
+        sleepingPlace: 'En su cama, en la sala',
+        hoursAlonePerDay: '2to4',
+        hasCurrentPets: false,
+        hadPetsBefore: false,
+        expectedLifespanYears: 14,
+        fiveYearPlan: 'Juntos, en la misma casa.',
+        behaviorPlan: 'Paciencia y asesoría profesional.',
+        careCommitments: ['vet_visits', 'vaccines'],
+        monthlyBudget: '50_70',
+        canCoverCosts: true,
+        willSterilize: true,
+        acceptsFollowUp: true,
+        dataProcessingAuthorized: true,
+      },
     };
     const request = await apiStep(person, 'API: solicitud de adopción', async () => {
       try {

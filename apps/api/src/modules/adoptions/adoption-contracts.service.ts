@@ -17,6 +17,7 @@ import {
   DEFAULT_FOLLOW_UP_PLAN,
   type AdoptionAnimalSnapshot,
   type AdoptionApplicant,
+  type AdoptionQuestionnaire,
   type AdoptionContract,
   type AdoptionContractData,
   type AdoptionContractPayload,
@@ -141,6 +142,13 @@ export class AdoptionContractsService {
       }
 
       const applicant = req.applicant as unknown as AdoptionApplicant;
+      // La solicitud ya preguntó el tipo de documento: el contrato lo toma de
+      // ahí y no lo vuelve a pedir (solo eso; las demás respuestas son para
+      // evaluar y no entran al contrato).
+      const questionnaire = req.questionnaire as unknown as Pick<
+        AdoptionQuestionnaire,
+        'documentType'
+      > | null;
       let animal = req.animalSnapshot as unknown as AdoptionAnimalSnapshot;
 
       // P0-2: the organization's part is signed by ITS registered legal
@@ -214,6 +222,7 @@ export class AdoptionContractsService {
         animalBreed: animalRow?.breed?.name ?? animalRow?.customBreed ?? undefined,
         animalSex: animalRow?.sex,
         animalAgeYears: computedAge?.years,
+        adopterDocumentType: questionnaire?.documentType,
         adopterDocumentNumber: adopterProfile?.document_id ?? undefined,
         adopterAddress: adopterProfile?.address ?? undefined,
         followUpMonths: DEFAULT_FOLLOW_UP_MONTHS,

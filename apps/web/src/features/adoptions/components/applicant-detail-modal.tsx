@@ -17,6 +17,7 @@ import {
   adoptionStatusVariant,
   formatBogota,
 } from '../model/adoptions-view';
+import { AdoptionQuestionnaireView } from './adoption-questionnaire-view';
 
 export interface ApplicantDetailModalProps {
   /** `null` cierra el panel (patrón controlado, igual que el resto del proyecto). */
@@ -35,17 +36,15 @@ export interface ApplicantDetailModalProps {
  * comportamiento, solo cambia la posición/animación (mismos primitivos Radix
  * Dialog por debajo, ver `packages/ui/src/components/drawer.tsx`).
  *
- * Muestra ÚNICAMENTE datos REALES que `AdoptionRequest` ya expone — identidad y
- * contacto del solicitante (`applicant`), su mensaje de motivación completo (la
- * tarjeta lo trunca a 3 líneas), el animal solicitado (`animalSnapshot`) y el
- * estado/fecha. No hay preguntas separadas de "condiciones de vivienda" o
- * "experiencia" en el formulario real (`AdoptionRequestPage` solo pide nombre/
- * correo/teléfono/un mensaje) — mostrarlas sería inventar datos que el contrato
- * no trae, así que no se fabrican (el mockup de referencia sí las muestra, junto
- * con un puntaje de "compatibilidad IA" — ninguno de los dos existe hoy). Las
- * acciones de avanzar reutilizan EXACTAMENTE el mismo handler que ya usan los
- * botones de la tarjeta (`onAdvance` = `move` del kanban); esto es solo una
- * vista de detalle, la lógica de transición no cambia.
+ * Muestra ÚNICAMENTE datos REALES que `AdoptionRequest` expone: identidad y
+ * contacto del solicitante (`applicant`), su motivación completa (la tarjeta
+ * la trunca a 3 líneas), las respuestas del cuestionario estándar de
+ * evaluación (`questionnaire`: hogar, experiencia, expectativas, recursos) con
+ * las respuestas a conversar resaltadas, el animal y el estado/fecha. Las
+ * solicitudes anteriores al cuestionario lo dicen en vez de inventar datos.
+ * Sin puntaje automático: la decisión es de la organización. Las acciones de
+ * avanzar reutilizan EXACTAMENTE el handler de la tarjeta (`onAdvance` =
+ * `move` del kanban).
  */
 export function ApplicantDetailModal({
   request,
@@ -98,6 +97,18 @@ export function ApplicantDetailModal({
                   {request.message}
                 </p>
               </div>
+
+              {request.questionnaire ? (
+                <AdoptionQuestionnaireView questionnaire={request.questionnaire} />
+              ) : (
+                <p
+                  className="text-xs text-muted-foreground"
+                  data-testid="applicant-no-questionnaire"
+                >
+                  Esta solicitud se envió antes del cuestionario de evaluación: solo trae el
+                  mensaje. Completa la información en la entrevista.
+                </p>
+              )}
             </DrawerBody>
 
             <DrawerFooter>

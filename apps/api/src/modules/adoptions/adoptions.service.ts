@@ -11,10 +11,15 @@ import { Prisma } from '@prisma/client';
 import type {
   AdoptionAnimalSnapshot,
   AdoptionApplicant,
+  AdoptionQuestionnaire,
   AdoptionRequest,
   AdoptionStatus,
   CreateAdoptionRequestInput,
   TransitionAdoptionRequestInput,
+} from '@adoptafacil/contracts';
+import {
+  ADOPTION_DATA_NOTICE_VERSION,
+  ADOPTION_QUESTIONNAIRE_VERSION,
 } from '@adoptafacil/contracts';
 import { PrismaService } from '../../prisma/prisma.service';
 import { STORAGE_PORT, type StoragePort } from '../../core/storage/storage.port';
@@ -45,6 +50,7 @@ interface AdoptionRow {
   applicant_user_id: string;
   applicant: AdoptionApplicant;
   message: string;
+  questionnaire: AdoptionQuestionnaire | null;
   status: string;
   contract_ref: string | null;
   tracking_ref: string | null;
@@ -110,6 +116,14 @@ export class AdoptionsService {
       ...input.applicant,
       email: (await this.accountEmail(actor)).toLowerCase(),
     };
+    // La versión del cuestionario, la del aviso de datos y la hora (UTC) de la
+    // autorización las fija el servidor, nunca el navegador.
+    const questionnaire: AdoptionQuestionnaire = {
+      ...input.questionnaire,
+      version: ADOPTION_QUESTIONNAIRE_VERSION,
+      dataNoticeVersion: ADOPTION_DATA_NOTICE_VERSION,
+      dataAuthorizedAt: new Date().toISOString(),
+    };
 
     let row: AdoptionRow;
     try {
@@ -120,7 +134,8 @@ export class AdoptionsService {
           ${JSON.stringify(animalSnapshot)}::jsonb,
           ${actor.id}::uuid,
           ${JSON.stringify(applicant)}::jsonb,
-          ${input.message}
+          ${input.message},
+          ${JSON.stringify(questionnaire)}::jsonb
         )
       `);
       row = rows[0];
@@ -421,6 +436,7 @@ export class AdoptionsService {
       applicantUserId: row.applicant_user_id,
       applicant: row.applicant,
       message: row.message,
+      questionnaire: row.questionnaire ?? undefined,
       status: row.status as AdoptionStatus,
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
@@ -438,6 +454,7 @@ export class AdoptionsService {
       applicantUserId: row.applicantUserId,
       applicant: row.applicant as unknown as AdoptionApplicant,
       message: row.message,
+      questionnaire: (row.questionnaire as unknown as AdoptionQuestionnaire | null) ?? undefined,
       status: row.status as AdoptionStatus,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),

@@ -11,6 +11,7 @@ import { completeTestProfile } from './support/profile';
 import { approveTestOrganization, formalizeTestOrganization } from './support/organization-status';
 import { LEGAL_ORG, LEGAL_PERSON } from './support/legal';
 import { memberWithRole } from './support/signers';
+import { VALID_ADOPTION_QUESTIONNAIRE } from './support/adoption-questionnaire';
 
 /**
  * Exportación de datos de la organización a Excel (`GET /org/exports/data.xlsx`):
@@ -153,6 +154,7 @@ describe('Org data export (dataExport: xlsx, minimización, plan, no-leak)', () 
         animalSnapshot: { animalId: animal.body.id, name: 'Firulais Exportado', species: 'dog' },
         applicant: { fullName: 'Adoptante Privado', email: ADOPTER_EMAIL, phone: ADOPTER_PHONE },
         message: 'Tengo patio, tiempo y experiencia con perros rescatados; quiero darle un hogar.',
+        questionnaire: VALID_ADOPTION_QUESTIONNAIRE,
       })
       .expect(201);
 

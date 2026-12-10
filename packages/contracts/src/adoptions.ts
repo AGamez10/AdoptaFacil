@@ -15,6 +15,7 @@
 //   - navegación pública del catálogo de animales adoptables → depende de que M03
 //     publique `GET /public/organizations/:slug/animals` (dominio de @sebastian).
 import type { AnimalSpecies } from './animals';
+import type { AdoptionQuestionnaire, AdoptionQuestionnaireInput } from './adoptions-questionnaire';
 
 /**
  * Estado de una solicitud de adopción (§M04). Flujo del tablero:
@@ -87,6 +88,12 @@ export interface AdoptionRequest {
   applicant: AdoptionApplicant;
   /** Mensaje/motivación (≥ {@link ADOPTION_MESSAGE_MIN_LENGTH} caracteres). */
   message: string;
+  /**
+   * Respuestas del cuestionario estándar de evaluación (aditivo). Ausente en
+   * las solicitudes enviadas antes de que existiera el cuestionario. Dato
+   * personal (Ley 1581): solo lo ven la organización evaluadora y el titular.
+   */
+  questionnaire?: AdoptionQuestionnaire;
   status: AdoptionStatus;
   /** ISO-8601 UTC. */
   createdAt: string;
@@ -121,6 +128,8 @@ export interface CreateAdoptionRequestInput {
   animalSnapshot: AdoptionAnimalSnapshot;
   applicant: AdoptionApplicant;
   message: string;
+  /** Cuestionario estándar de evaluación (obligatorio en solicitudes nuevas). */
+  questionnaire: AdoptionQuestionnaireInput;
 }
 
 /** Entrada para mover una solicitud de estado (evaluación por la organización). */

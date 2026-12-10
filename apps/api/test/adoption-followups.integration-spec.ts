@@ -12,6 +12,7 @@ import { completeTestContractData } from './support/contract-data';
 import { completeTestProfile } from './support/profile';
 import { approveTestOrganization } from './support/organization-status';
 import { LEGAL_PERSON, LEGAL_ORG } from './support/legal';
+import { VALID_ADOPTION_QUESTIONNAIRE } from './support/adoption-questionnaire';
 
 /**
  * M04 post-adoption FOLLOW-UP (T-028c, RF12) end-to-end: from a SIGNED contract the
@@ -125,6 +126,7 @@ describe('Adoption follow-up (M04: post-adoption tracking)', () => {
         animalSnapshot: { animalId, name: 'Firulais', species: 'dog' },
         applicant: { fullName: 'Persona Adoptante', email: 'adoptante@test.local' },
         message: longMessage,
+        questionnaire: VALID_ADOPTION_QUESTIONNAIRE,
       })
       .expect(201);
     requestId = req.body.id;
