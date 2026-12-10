@@ -8,6 +8,7 @@ import { purgeOrganizations } from './support/cleanup';
 import { completeTestProfile } from './support/profile';
 import { approveTestOrganization } from './support/organization-status';
 import { LEGAL_PERSON, LEGAL_ORG } from './support/legal';
+import { VALID_ADOPTION_QUESTIONNAIRE } from './support/adoption-questionnaire';
 
 /**
  * M04 adoptions (T-028a) end-to-end: an authenticated PERSON applies to adopt a
@@ -116,6 +117,7 @@ describe('Adoptions (M04: request + evaluation)', () => {
         animalSnapshot: snapshot(),
         applicant: applicant(),
         message: longMessage,
+        questionnaire: VALID_ADOPTION_QUESTIONNAIRE,
       })
       .expect(201);
     expect(res.body.status).toBe('new');
@@ -123,7 +125,38 @@ describe('Adoptions (M04: request + evaluation)', () => {
     // Audit run-4 F2: the typed address is replaced by the account address.
     expect(res.body.applicant.email).toBe(personEmail);
     expect(res.body.applicant.email).not.toBe(applicant().email);
+    // Standard questionnaire: stored with server-set version and UTC authorization time.
+    expect(res.body.questionnaire.city).toBe('Bogotá');
+    expect(res.body.questionnaire.version).toBe(1);
+    expect(res.body.questionnaire.dataNoticeVersion).toBe('solicitud-adopcion-v1');
+    expect(Date.parse(res.body.questionnaire.dataAuthorizedAt)).not.toBeNaN();
     requestId = res.body.id;
+  });
+
+  it('rejects a request without the questionnaire or with an incomplete one (400)', async () => {
+    const base = {
+      animalId,
+      organizationId: refugeOrgId,
+      animalSnapshot: snapshot(),
+      applicant: applicant(),
+      message: longMessage,
+    };
+    const send = (body: object) =>
+      request(server).post('/adoptions').set('Authorization', `Bearer ${personToken}`).send(body);
+    await send(base).expect(400);
+    // Data authorization is mandatory.
+    await send({
+      ...base,
+      questionnaire: { ...VALID_ADOPTION_QUESTIONNAIRE, dataProcessingAuthorized: false },
+    }).expect(400);
+    // Rented home: the landlord question becomes required.
+    const { landlordAllowsPets: _omit, ...noLandlord } = VALID_ADOPTION_QUESTIONNAIRE;
+    await send({ ...base, questionnaire: noLandlord }).expect(400);
+    // The client cannot set the authorization time itself (strict schema).
+    await send({
+      ...base,
+      questionnaire: { ...VALID_ADOPTION_QUESTIONNAIRE, dataAuthorizedAt: '2000-01-01T00:00:00Z' },
+    }).expect(400);
   });
 
   it('rejects a too-short message (RF10, 400)', async () => {
@@ -136,6 +169,7 @@ describe('Adoptions (M04: request + evaluation)', () => {
         animalSnapshot: snapshot(),
         applicant: applicant(),
         message: 'muy corto',
+        questionnaire: VALID_ADOPTION_QUESTIONNAIRE,
       })
       .expect(400);
   });
@@ -150,6 +184,7 @@ describe('Adoptions (M04: request + evaluation)', () => {
         animalSnapshot: snapshot(),
         applicant: applicant(),
         message: longMessage,
+        questionnaire: VALID_ADOPTION_QUESTIONNAIRE,
       })
       .expect(409);
   });
@@ -164,6 +199,7 @@ describe('Adoptions (M04: request + evaluation)', () => {
         animalSnapshot: snapshot(),
         applicant: { fullName: 'Owner', email: 'owner@test.local' },
         message: longMessage,
+        questionnaire: VALID_ADOPTION_QUESTIONNAIRE,
       })
       .expect(403);
   });
@@ -254,6 +290,7 @@ describe('Adoptions (M04: request + evaluation)', () => {
           animalSnapshot: { animalId: id, name, species: 'dog' },
           applicant: applicant(),
           message: longMessage,
+          questionnaire: VALID_ADOPTION_QUESTIONNAIRE,
         });
     const move = (id: string, targetStatus: string) =>
       request(server)

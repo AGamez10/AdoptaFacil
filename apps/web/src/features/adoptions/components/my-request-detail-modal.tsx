@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from '@adoptafacil/ui';
 import { SPECIES_LABELS } from '../../portals/model/animals-catalog';
+import { AdoptionQuestionnaireView } from './adoption-questionnaire-view';
 import {
   ADOPTION_STATUS_LABELS,
   adoptionStatusVariant,
@@ -62,6 +63,18 @@ export function MyRequestDetailModal({ request, onOpenChange }: MyRequestDetailM
                   {request.message}
                 </p>
               </div>
+
+              {request.questionnaire && (
+                <div>
+                  <h3 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
+                    Tus respuestas
+                  </h3>
+                  <AdoptionQuestionnaireView
+                    questionnaire={request.questionnaire}
+                    showAlerts={false}
+                  />
+                </div>
+              )}
             </div>
           </>
         )}

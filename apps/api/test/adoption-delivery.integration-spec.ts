@@ -13,6 +13,7 @@ import { completeTestContractData } from './support/contract-data';
 import { completeTestProfile } from './support/profile';
 import { approveTestOrganization } from './support/organization-status';
 import { LEGAL_PERSON, LEGAL_ORG } from './support/legal';
+import { VALID_ADOPTION_QUESTIONNAIRE } from './support/adoption-questionnaire';
 
 const SIGNATURE_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
@@ -177,6 +178,7 @@ describe('Adoption delivery (ajuste 6: acta de entrega)', () => {
         animalSnapshot: { animalId, name: 'Luna', species: 'dog' },
         applicant: { fullName: 'Persona Adoptante', email: 'adoptante@test.local' },
         message: 'Tengo hogar y experiencia; deseo adoptar de forma responsable a este animal.',
+        questionnaire: VALID_ADOPTION_QUESTIONNAIRE,
       })
       .expect(201);
     requestId = req.body.id;
