@@ -15,6 +15,10 @@
 .storage
 **/.storage
 docs
+# Los textos legales (términos, privacidad, contrato) se empaquetan en la web
+# (`apps/web/src/features/legal/model/legal-content.ts` los importa con
+# import.meta.glob): sin esta excepción la imagen sale sin ellos.
+!docs/legal
 # Secretos reales del VPS (AF-N07): la etapa `migrate` copia /repo entero, así que
 # lo que no se excluya aquí queda dentro de la imagen.
 deploy/api.env
