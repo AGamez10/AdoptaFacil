@@ -125,8 +125,9 @@ services:
       # Para encender pagos en producción: PAYMENT_DRIVER=mercadopago con sus
       # credenciales (docs/pagos/mercadopago-oauth.md) y
       # PAYMENTS_PRODUCTION_APPROVAL_REF (la referencia de la aprobación
-      # escrita del proveedor y del abogado). Los apadrinamientos siguen
-      # apagados: aún no cobran con la cuenta de cada organización.
+      # escrita del proveedor y del abogado). Los apadrinamientos cobran con la
+      # cuenta de Mercado Pago de cada organización y se encienden con
+      # FEATURE_SPONSORSHIPS=true junto con FEATURE_PAYMENTS=true.
       - key: FEATURE_PAYMENTS
         value: 'false'
       - key: FEATURE_SPONSORSHIPS

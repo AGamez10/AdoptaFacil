@@ -484,14 +484,17 @@ function assertProductionSafety(env: Env, ctx: z.RefinementCtx): void {
       );
     }
   }
-  // Sponsorships still charge through the shared PaymentPort without the
-  // organization's own Mercado Pago grant: under ADR-PAG-003 that would be
-  // custody (the adapter refuses it), so the module cannot be on in
-  // production until it charges with the organization's account.
-  if (env.FEATURE_SPONSORSHIPS) {
+  // Sponsorships charge with the ORGANIZATION's own Mercado Pago grant since
+  // #121 (SponsorshipCheckoutService → PaymentPort with mercadopagoCollector;
+  // the adapter refuses any charge without it), so under ADR-PAG-003 they need
+  // the same gateway and approval reference as donations and nothing more.
+  // Their payment is confirmed by the single Mercado Pago notification URL,
+  // which lives in the donations controller (`payments` flag): without it the
+  // notification answers 404 and no month would ever settle.
+  if (env.FEATURE_SPONSORSHIPS && !env.FEATURE_PAYMENTS) {
     fail(
       'FEATURE_SPONSORSHIPS',
-      "sponsorships do not charge with the organization's own Mercado Pago account yet; keep them off in production",
+      'sponsorships require FEATURE_PAYMENTS (their Mercado Pago notification is served by donations)',
     );
   }
   if (env.FEATURE_DONATION_CERTIFICATES && !env.FEATURE_PAYMENTS) {

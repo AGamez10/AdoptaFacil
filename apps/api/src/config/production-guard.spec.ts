@@ -255,7 +255,21 @@ describe('module feature flags (R1-1)', () => {
     }
   });
 
-  it('refuses sponsorships in production even with Mercado Pago (they would charge without the org grant)', () => {
+  it("accepts sponsorships in production with Mercado Pago: they charge with the organization's grant", () => {
+    expect(() =>
+      validateEnv({
+        ...SAFE_PRODUCTION,
+        PAYMENT_DRIVER: 'mercadopago',
+        MERCADOPAGO_CLIENT_ID: '123',
+        MERCADOPAGO_CLIENT_SECRET: 'client-secret-dummy',
+        MERCADOPAGO_WEBHOOK_SECRET: 'webhook-secret-dummy',
+        API_PUBLIC_BASE_URL: 'https://api.adoptafacil.co',
+        FEATURE_PAYMENTS: 'true',
+        FEATURE_SPONSORSHIPS: 'true',
+        PAYMENTS_PRODUCTION_APPROVAL_REF: 'acta-2026-11-06',
+      }),
+    ).not.toThrow();
+    // Their monthly payment settles through the donations notification URL.
     expect(() =>
       validateEnv({
         ...SAFE_PRODUCTION,
@@ -267,7 +281,7 @@ describe('module feature flags (R1-1)', () => {
         FEATURE_SPONSORSHIPS: 'true',
         PAYMENTS_PRODUCTION_APPROVAL_REF: 'acta-2026-11-06',
       }),
-    ).toThrow(/FEATURE_SPONSORSHIPS/);
+    ).toThrow(/sponsorships require FEATURE_PAYMENTS/);
   });
 
   it("accepts PAYMENT_DRIVER='mercadopago' for money modules in production (ADR-PAG-003)", () => {
