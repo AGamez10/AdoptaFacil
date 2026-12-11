@@ -248,6 +248,8 @@ $teal-tint: #e3f7f3;
 }
 
 .hero__grid {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 2.5rem;
   align-items: center;

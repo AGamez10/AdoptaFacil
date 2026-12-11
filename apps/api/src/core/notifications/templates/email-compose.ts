@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import type { EmailPreview, EmailTemplateContent } from '@adoptafacil/contracts';
+import type { EmailPreview, EmailTemplateContent, PlatformSeason } from '@adoptafacil/contracts';
 import type { EmailBrand } from '../branding/org-email-branding';
 import type { EmailEventDefinition } from './email-catalog';
 import { renderLayout, renderTextFooter } from './email-layout';
@@ -21,6 +21,8 @@ export interface ComposeOptions {
   unsubscribeUrl?: string;
   /** Organization brand (plan Crece/Pro): its name heads the email and its colors paint it. */
   brand?: EmailBrand;
+  /** Temporada de la plataforma (decoración navideña); sin ella, el correo de siempre. */
+  season?: PlatformSeason | null;
 }
 
 /** Pure: event + copy + data → subject, preheader, html and text parts. */
@@ -57,6 +59,7 @@ export function composeEmail(
     organizationName: options.organizationName,
     unsubscribeUrl: def.category === 'bulk' ? options.unsubscribeUrl : undefined,
     webBaseUrl: options.webBaseUrl,
+    season: options.season ?? null,
     ...(options.brand && options.organizationName ? { brand: options.brand } : {}),
   });
 
@@ -97,7 +100,12 @@ function linkify(text: string): string {
   return html + escapeHtml(text.slice(last));
 }
 
-export function composePlainEmail(subject: string, body: string, webBaseUrl: string): EmailPreview {
+export function composePlainEmail(
+  subject: string,
+  body: string,
+  webBaseUrl: string,
+  season: PlatformSeason | null = null,
+): EmailPreview {
   const cleanSubject = cleanText(subject, true).slice(0, 200) || 'Aviso de AdoptaFácil';
   const paragraphs = cleanText(body)
     .split(/\n\s*\n/)
@@ -123,6 +131,7 @@ export function composePlainEmail(subject: string, body: string, webBaseUrl: str
         .join('<br>'),
     ),
     webBaseUrl,
+    season,
   });
   const text = [cleanText(body).trim(), '', renderTextFooter('transactional')].join('\n');
   return { subject: cleanSubject, preheader, html, text };

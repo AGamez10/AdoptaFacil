@@ -73,6 +73,9 @@ export const envSchema = z.object({
   // Defaults to the Vite dev server so local dev works without extra config; set
   // it to the real public origin in production.
   WEB_BASE_URL: z.string().url().default('http://localhost:5173'),
+  // Decoración de temporada de los correos (Navidad del 20 nov al 7 ene, hora
+  // Colombia). `auto` = por fecha; `off` = nunca; `navidad` = siempre (revisión).
+  SEASONAL_THEME: z.enum(['auto', 'off', 'navidad']).default('auto'),
   // T-109 (notifications): which NotificationPort adapter to bind. `log` = stub
   // that only logs (default; tests/dev never send). `smtp` = real email via
   // SMTP. Swap happens in NotificationModule, no consumer changes. When `smtp`,

@@ -4,6 +4,11 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeAll, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { preloadLazyPages } from './src/shell/router/lazy-page';
+import { __setSeasonForTests } from './src/shell/season/season';
+
+// La decoración de temporada depende de la fecha: en pruebas va apagada salvo
+// en las que la encienden a propósito (shell/season).
+__setSeasonForTests(null);
 
 // Las pantallas privadas se cargan con import() (shell/router/lazy-page.ts):
 // en pruebas se dejan listas antes de cada archivo para que pinten igual que

@@ -18,6 +18,8 @@ import {
   type EmailTemplateDetail,
   type EmailTemplateSummary,
   type EmailTemplateVersion,
+  type PlatformSeason,
+  activePlatformSeason,
 } from '@adoptafacil/contracts';
 import type { Env } from '../../../config/env.validation';
 import { AuditService } from '../../audit/audit.service';
@@ -70,6 +72,7 @@ export class EmailTemplateService {
   private readonly webBaseUrl: string;
   private readonly apiBaseUrl: string;
   private readonly secret: string;
+  private readonly seasonMode: string;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -81,6 +84,12 @@ export class EmailTemplateService {
     this.apiBaseUrl =
       config.get('STORAGE_PUBLIC_BASE_URL', { infer: true }) ?? 'http://localhost:3000';
     this.secret = loadAuthConfig().jwtSecret;
+    this.seasonMode = config.get('SEASONAL_THEME', { infer: true }) ?? 'auto';
+  }
+
+  /** Temporada de hoy (Navidad: 20 nov – 7 ene, hora Colombia), según SEASONAL_THEME. */
+  private season(): PlatformSeason | null {
+    return activePlatformSeason(new Date(), this.seasonMode);
   }
 
   // --- Send path -----------------------------------------------------------
@@ -121,7 +130,7 @@ export class EmailTemplateService {
 
   /** Generic AdoptaFácil layout for an email sent without a catalog template. */
   wrapPlain(subject: string, body: string): RenderedEmail {
-    return composePlainEmail(subject, body, this.webBaseUrl);
+    return composePlainEmail(subject, body, this.webBaseUrl, this.season());
   }
 
   /** Render the email a recipient gets for this event, with the active copy. */
@@ -143,6 +152,7 @@ export class EmailTemplateService {
       ...(brand ? { brand } : {}),
       webBaseUrl: this.webBaseUrl,
       unsubscribeUrl,
+      season: this.season(),
     });
     if (!bulk) return email;
     // RFC 2369 + RFC 8058 one-click: inbox "Darse de baja" buttons POST here.

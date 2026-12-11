@@ -32,6 +32,7 @@ import { useSession } from '../../../shell/auth';
 import { useFeature } from '../../../shell/capabilities';
 import { fetchOrgSummary } from '../api/dashboard-api';
 import { formatLongDateEs, greetingLabel } from '../model/greeting';
+import { currentSeason } from '../../../shell/season';
 import { formalizationSteps, formalizationStepIndex } from '../model/formalization-stepper-view';
 import { PageContainer, PageHeader } from '../page';
 
@@ -128,7 +129,7 @@ export function HomePage() {
 
   const now = new Date();
   const description = user?.name
-    ? `${greetingLabel(now)}, ${user.name} · ${formatLongDateEs(now)}`
+    ? `${greetingLabel(now, currentSeason())}, ${user.name} · ${formatLongDateEs(now)}`
     : formatLongDateEs(now);
 
   return (

@@ -17,6 +17,9 @@ interface ImportMetaEnv {
   /** Dominio principal de AdoptaFácil (APP_DOMAIN). Cualquier otro host se trata
    *  como el dominio propio de una organización Pro. Sin definir: nunca. */
   readonly VITE_APP_DOMAIN?: string;
+  /** Decoración de temporada de la plataforma: `auto` (por fecha, por defecto),
+   *  `off` (apagada) o `navidad` (forzada). Ver shell/season. */
+  readonly VITE_SEASONAL_THEME?: string;
 }
 
 interface ImportMeta {
