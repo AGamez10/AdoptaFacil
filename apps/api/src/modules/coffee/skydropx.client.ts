@@ -325,12 +325,12 @@ export class SkydropxClient {
       body = null;
     }
     if (!res.ok) {
-      const detail = isObj(body)
-        ? (str(body.message) ?? str(body.error) ?? str(body.errors) ?? '')
-        : '';
-      this.logger.warn(`skydropx ${method} ${path.split('?')[0]} → ${res.status}`);
+      const detail = skydropxErrorDetail(body);
+      this.logger.warn(
+        `skydropx ${method} ${path.split('?')[0]} → ${res.status}${detail ? ` ${detail.slice(0, 300)}` : ''}`,
+      );
       throw new SkydropxError(
-        `Skydropx ${res.status}${detail ? `: ${detail.slice(0, 200)}` : ''}`,
+        `Skydropx ${res.status}${detail ? `: ${detail.slice(0, 300)}` : ''}`,
         res.status,
       );
     }
@@ -403,4 +403,36 @@ export class SkydropxClient {
     const qs = new URLSearchParams({ tracking_number: trackingNumber, carrier_name: carrier });
     return parseTracking(await this.request('GET', `/api/v1/shipments/tracking?${qs.toString()}`));
   }
+}
+
+/**
+ * El motivo de un rechazo de Skydropx en una línea (`message`, `error` o
+ * `errors`, que puede venir como texto, lista u objeto campo → mensajes).
+ * Solo nombres de campo y mensajes de validación: nunca datos del comprador
+ * más allá de lo que Skydropx repita (ciudad o departamento).
+ */
+export function skydropxErrorDetail(body: unknown): string {
+  const flat = (v: unknown, depth = 0): string => {
+    if (v === null || v === undefined || depth > 3) return '';
+    if (typeof v === 'string') return v;
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    if (Array.isArray(v))
+      return v
+        .map((x) => flat(x, depth + 1))
+        .filter(Boolean)
+        .join('; ');
+    if (typeof v === 'object') {
+      return Object.entries(v as Record<string, unknown>)
+        .map(([k, x]) => {
+          const inner = flat(x, depth + 1);
+          return inner ? `${k}: ${inner}` : '';
+        })
+        .filter(Boolean)
+        .join('; ');
+    }
+    return '';
+  };
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return flat(body);
+  const b = body as Record<string, unknown>;
+  return [flat(b.message), flat(b.error), flat(b.errors)].filter(Boolean).join(' | ');
 }

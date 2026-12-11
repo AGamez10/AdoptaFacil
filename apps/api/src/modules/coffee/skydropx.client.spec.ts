@@ -7,6 +7,7 @@ import {
   parseTracking,
   SkydropxClient,
   type SkydropxFetch,
+  skydropxErrorDetail,
 } from './skydropx.client';
 
 const config = {
@@ -186,4 +187,16 @@ describe('Skydropx (envíos del café)', () => {
     expect(s.id).toBe('sh1');
     expect(fetchFn.mock.calls[3][1].headers.Authorization).toBe('Bearer new');
   }, 10_000);
+});
+
+describe('skydropxErrorDetail', () => {
+  it('aplana errores por campo para el log', () => {
+    expect(
+      skydropxErrorDetail({
+        errors: { address_to: { area_level1: ['no es válido'] }, parcel: ['peso requerido'] },
+      }),
+    ).toBe('address_to: area_level1: no es válido; parcel: peso requerido');
+    expect(skydropxErrorDetail({ message: 'Invalid', errors: ['a', 'b'] })).toBe('Invalid | a; b');
+    expect(skydropxErrorDetail(null)).toBe('');
+  });
 });
