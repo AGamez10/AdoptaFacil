@@ -34,6 +34,7 @@ import {
   type SkydropxParcel,
   type SkydropxRate,
 } from './skydropx.client';
+import { colombiaPostalCode } from './colombia-postal-codes';
 
 /** Cuánto vale una cotización mostrada al comprador (Skydropx: 24 h). */
 const QUOTE_TTL_MS = 60 * 60_000;
@@ -166,7 +167,11 @@ export class CoffeeShippingService {
     const department = get('SKYDROPX_ORIGIN_DEPARTMENT');
     const phone = get('SKYDROPX_ORIGIN_PHONE');
     const email = get('SKYDROPX_ORIGIN_EMAIL');
-    const postal = get('SKYDROPX_ORIGIN_POSTAL_CODE');
+    // Skydropx Colombia exige el código postal de origen: si no está en el
+    // .env, el de la ciudad de la bodega.
+    const postal =
+      get('SKYDROPX_ORIGIN_POSTAL_CODE') ??
+      (city && department ? colombiaPostalCode(department, city) : null);
     this.origin =
       street && city && department && phone && email
         ? {
@@ -283,7 +288,12 @@ export class CoffeeShippingService {
       area_level1: department.trim(),
       area_level2: city.trim(),
       area_level3: city.trim(),
-      ...(postalCode ? { postal_code: postalCode } : {}),
+      // El comprador no tiene que saber su código postal: si no lo escribe,
+      // sale de su ciudad (Skydropx Colombia lo exige).
+      ...(() => {
+        const postal = postalCode || colombiaPostalCode(department, city);
+        return postal ? { postal_code: postal } : {};
+      })(),
       ...(contact
         ? {
             name: contact.name,
@@ -344,7 +354,7 @@ export class CoffeeShippingService {
         throw new ConflictException({
           code: 'SHIPPING_ADDRESS',
           message:
-            'No pudimos cotizar el envío a esa ciudad. Revisa el departamento y la ciudad, o agrega tu código postal.',
+            'No pudimos cotizar el envío a esa ciudad. Revisa que el departamento y la ciudad estén bien escritos.',
         });
       }
       throw new BadGatewayException(
@@ -355,7 +365,7 @@ export class CoffeeShippingService {
       throw new ConflictException({
         code: 'SHIPPING_NO_COVERAGE',
         message:
-          'Ninguna paquetería llega a esa dirección por ahora. Revisa la ciudad o agrega tu código postal.',
+          'Ninguna paquetería llega a esa dirección por ahora. Revisa que la ciudad esté bien escrita.',
       });
     }
     // Una opción por paquetería y servicio: la más barata de cada una.

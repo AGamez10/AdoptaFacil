@@ -139,8 +139,13 @@ describe('Org urgent announcements', () => {
       .useValue({
         // Verification links go apart: they arrive asynchronously and must
         // never be mistaken for an announcement.
-        send: async (m: NotificationMessage) =>
-          void (/verificar-correo\?token=/.test(m.body ?? '') ? verifications : sent).push(m),
+        // Only the announcements (bulk, org-scoped List-Unsubscribe) are
+        // counted: another email of an account created in an earlier test can
+        // still be in the delivery queue and land after `sent` was emptied.
+        send: async (m: NotificationMessage) => {
+          if (/verificar-correo\?token=/.test(m.body ?? '')) verifications.push(m);
+          else if (/[?&]o=/.test(m.headers?.['List-Unsubscribe'] ?? '')) sent.push(m);
+        },
       } satisfies NotificationPort)
       .compile();
     app = moduleRef.createNestApplication();

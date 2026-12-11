@@ -102,7 +102,8 @@ export class SponsorshipSettlementService {
       return { matched: true, confirmed: false };
     }
 
-    await this.confirmations.confirmAttempt(row);
-    return { matched: true, confirmed: true };
+    // Only the call that actually moved the month to paid reports it applied.
+    const confirmed = await this.confirmations.confirmAttempt(row);
+    return { matched: true, confirmed };
   }
 }

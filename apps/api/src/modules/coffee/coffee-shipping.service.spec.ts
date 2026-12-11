@@ -45,7 +45,10 @@ function service(
     withOrgContext: jest.fn((_org: string, fn: (tx: unknown) => unknown) =>
       fn({
         coffeeLot: {
-          findUniqueOrThrow: jest.fn().mockResolvedValue({ product: { presentationGrams: 250 } }),
+          findUniqueOrThrow: jest.fn().mockResolvedValue({
+            salePriceCop: 38000,
+            product: { presentationGrams: 250 },
+          }),
         },
       }),
     ),
@@ -116,6 +119,22 @@ describe('CoffeeShippingService', () => {
       service: 'Mensajería',
       days: 3,
     });
+  });
+
+  it('fills the postal codes from the cities (buyer and warehouse) and declares the value', async () => {
+    const { svc, skydropx } = service([
+      { id: 'a', carrier: 'tcc', service: 'Normal', days: 2, totalCop: 15000 },
+    ]);
+    await svc.quote('abcdefgh', {
+      lotId: LOT,
+      quantity: 2,
+      city: 'Bogotá',
+      department: 'Bogotá D.C.',
+    });
+    const [from, to, , declared] = (skydropx.quote as jest.Mock).mock.calls[0];
+    expect(from.postal_code).toBe('050001');
+    expect(to.postal_code).toBe('110111');
+    expect(declared).toBe(76000);
   });
 
   it('rejects a quote token used for another city, other bags or a tampered price', async () => {

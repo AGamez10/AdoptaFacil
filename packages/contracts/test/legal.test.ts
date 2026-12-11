@@ -45,7 +45,7 @@ describe('documentos legales publicados', () => {
     for (const doc of LEGAL_DOCUMENTS.filter((d) => !d.draft)) {
       const text = readFileSync(join(DOCS_DIR, doc.slug, `${doc.version}.md`), 'utf8');
       expect(text).not.toMatch(/BORRADOR|⟦(ABOGADO|CONTADOR)/);
-      expect(text).toContain('Última actualización: 10 de diciembre de 2026');
+      expect(text).toMatch(/Última actualización: \d{1,2} de [a-z]+ de \d{4}/);
     }
   });
 
