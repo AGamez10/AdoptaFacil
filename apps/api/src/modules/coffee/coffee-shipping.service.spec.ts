@@ -148,7 +148,13 @@ describe('CoffeeShippingService', () => {
 
   it('hides the webhook unless the URL token matches', async () => {
     const { svc } = service([]);
-    await expect(svc.applyWebhook('wrong', {})).rejects.toThrow();
-    await expect(svc.applyWebhook('x'.repeat(32), { data: {} })).resolves.toEqual({ applied: 0 });
+    await expect(svc.applyWebhook({ path: 'wrong' }, {})).rejects.toThrow();
+    await expect(svc.applyWebhook({ authorization: 'Bearer wrong' }, {})).rejects.toThrow();
+    await expect(svc.applyWebhook({ path: 'x'.repeat(32) }, { data: {} })).resolves.toEqual({
+      applied: 0,
+    });
+    await expect(
+      svc.applyWebhook({ authorization: `Bearer ${'x'.repeat(32)}` }, { data: {} }),
+    ).resolves.toEqual({ applied: 0 });
   });
 });

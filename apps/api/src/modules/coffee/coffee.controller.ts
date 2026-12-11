@@ -281,13 +281,29 @@ export class CoffeeWebhookController {
     private readonly shipping: CoffeeShippingService,
   ) {}
 
-  /** Novedades de envío de Skydropx. El token de la URL es el secreto. */
+  /** Novedades de envío de Skydropx, con el secreto en `Authorization: Bearer`. */
+  @Post('skydropx')
+  @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  skydropxBearer(
+    @Headers('authorization') authorization: string | undefined,
+    @Body() payload: unknown,
+  ): Promise<{ applied: number }> {
+    return this.shipping.applyWebhook({ authorization }, payload);
+  }
+
+  /** Igual, con el secreto en la URL. */
   @Post('skydropx/:token')
   @HttpCode(200)
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
-  skydropx(@Param('token') token: string, @Body() payload: unknown): Promise<{ applied: number }> {
-    return this.shipping.applyWebhook(token, payload);
+  skydropx(
+    @Param('token') token: string,
+    @Headers('authorization') authorization: string | undefined,
+    @Body() payload: unknown,
+  ): Promise<{ applied: number }> {
+    return this.shipping.applyWebhook({ path: token, authorization }, payload);
   }
 
   @Post('mercadopago')

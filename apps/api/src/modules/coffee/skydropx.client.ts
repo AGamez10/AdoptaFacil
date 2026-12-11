@@ -253,7 +253,7 @@ export class SkydropxClient {
   ) {
     this.baseUrl = (
       (config.get('SKYDROPX_BASE_URL', { infer: true }) as string | undefined) ??
-      'https://pro.skydropx.com'
+      'https://pro.skydropx.com.co'
     ).replace(/\/+$/, '');
     this.clientId = config.get('SKYDROPX_CLIENT_ID', { infer: true }) as string | undefined;
     this.clientSecret = config.get('SKYDROPX_CLIENT_SECRET', { infer: true }) as string | undefined;
