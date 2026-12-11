@@ -95,7 +95,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocumentDescriptor[] = [
     slug: 'politica-de-datos',
     title: 'Política de tratamiento de datos personales',
     version: '2026-12-10',
-    sha256: '2dad879c5a7223ef49f33be34bc52b0d4ea9b9922d14449b613925abbd06d208',
+    sha256: '85c8a91f238828bc245b5a0298e55aaebbe5a4619ace50c4325acdba24dfe3aa',
     acceptance: 'required',
     draft: false,
   },
