@@ -31,7 +31,7 @@ de cada lote, como antes.
 2. En el `.env` de la API (nunca en el chat ni en el repositorio):
 
 ```env
-SKYDROPX_BASE_URL=https://pro.skydropx.com        # sandbox: https://sb-pro.skydropx.com
+SKYDROPX_BASE_URL=https://pro.skydropx.com.co     # cuenta de Colombia; sandbox: https://sb-pro.skydropx.com.co
 SKYDROPX_CLIENT_ID=<client_id>
 SKYDROPX_CLIENT_SECRET=<client_secret>
 SKYDROPX_WEBHOOK_TOKEN=<openssl rand -hex 24>
@@ -55,12 +55,19 @@ SKYDROPX_PACKAGING_GRAMS=150
 La cotización solo se enciende si están las credenciales **y** la dirección de origen completa
 (calle, ciudad, departamento, celular y correo). Si falta algo, la API lo avisa al arrancar.
 
-3. Skydropx → **Webhooks**: crear uno con la URL
-   `https://<API_PUBLIC_BASE_URL>/coffee/webhooks/skydropx/<SKYDROPX_WEBHOOK_TOKEN>` y los eventos
-   de rastreo. Probar con **Probar API** (debe responder 200).
-   Skydropx no documenta una firma verificable, así que el cuerpo del webhook no se cree: solo
-   indica qué guía cambió, y la API relee el estado con sus credenciales. Además, cuando el
-   comprador abre su pedido, el rastreo se relee si tiene más de 20 minutos.
+3. Skydropx → **Conexiones → Webhooks → Crear webhook**:
+   - **Nombre:** `AdoptaFácil café`.
+   - **URL:** `https://adoptafacil.org/api/coffee/webhooks/skydropx` (la API pública de producción).
+   - **Sección:** envíos (shipments). **Eventos:** todos los de estado y rastreo del envío.
+   - **Método de autenticación:** Header `Authorization` con `Bearer <token>`. El valor que va
+     después de `Bearer ` se copia tal cual en `SKYDROPX_WEBHOOK_TOKEN` del `api.env` (y se
+     reinicia la API). Debe tener al menos 24 caracteres.
+   - Guardar y **Probar API** (debe responder 200; con el token equivocado responde 404).
+     Skydropx no documenta una firma verificable, así que el cuerpo del webhook no se cree: solo
+     indica qué envío cambió (`data.id` o el número de guía), y la API relee el estado con sus
+     credenciales. Si el aviso no se puede atar a un pedido, relee los envíos en curso. Además,
+     cuando el comprador abre su pedido, el rastreo se relee si tiene más de 20 minutos.
+     (También sirve la URL con el token al final: `/coffee/webhooks/skydropx/<token>`.)
 4. Saldo: cada guía se paga del saldo prepagado de Skydropx. Sin saldo, la guía queda como
    "Guía sin generar" y el panel muestra el error.
 

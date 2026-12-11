@@ -7,6 +7,7 @@ import {
   parseTracking,
   SkydropxClient,
   type SkydropxFetch,
+  skydropxErrorDetail,
 } from './skydropx.client';
 
 const config = {
@@ -162,8 +163,12 @@ describe('Skydropx (envíos del café)', () => {
       CO,
       { ...CO, area_level1: 'Cundinamarca', area_level2: 'Bogotá' },
       { length: 25, width: 18, height: 10, weight: 0.4 },
+      76000,
     );
     expect(q.rates).toHaveLength(1);
+    const sent = JSON.parse(fetchFn.mock.calls[1][1].body).quotation;
+    expect(sent.declared_amount).toBe(76000);
+    expect(sent.parcel.declared_amount).toBe(76000);
     expect(String(fetchFn.mock.calls[0][0])).toBe('https://sb-pro.skydropx.com/api/v1/oauth/token');
     expect(String(fetchFn.mock.calls[0][1].body)).toContain('grant_type=client_credentials');
     expect(String(fetchFn.mock.calls[1][0])).toMatch(/\/api\/v1\/quotations$/);
@@ -186,4 +191,16 @@ describe('Skydropx (envíos del café)', () => {
     expect(s.id).toBe('sh1');
     expect(fetchFn.mock.calls[3][1].headers.Authorization).toBe('Bearer new');
   }, 10_000);
+});
+
+describe('skydropxErrorDetail', () => {
+  it('aplana errores por campo para el log', () => {
+    expect(
+      skydropxErrorDetail({
+        errors: { address_to: { area_level1: ['no es válido'] }, parcel: ['peso requerido'] },
+      }),
+    ).toBe('address_to: area_level1: no es válido; parcel: peso requerido');
+    expect(skydropxErrorDetail({ message: 'Invalid', errors: ['a', 'b'] })).toBe('Invalid | a; b');
+    expect(skydropxErrorDetail(null)).toBe('');
+  });
 });

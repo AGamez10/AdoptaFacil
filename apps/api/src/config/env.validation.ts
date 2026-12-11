@@ -222,11 +222,13 @@ export const envSchema = z.object({
   // Envíos del café con Skydropx PRO (docs/envios/skydropx.md). Sin
   // CLIENT_ID/SECRET el café sigue cobrando el envío fijo del lote. Credenciales
   // en Skydropx → Conexiones → API. Nunca se registran en logs.
-  SKYDROPX_BASE_URL: z.string().url().default('https://pro.skydropx.com'),
+  // Cuenta de Colombia: https://pro.skydropx.com.co (sandbox: https://sb-pro.skydropx.com.co).
+  SKYDROPX_BASE_URL: z.string().url().default('https://pro.skydropx.com.co'),
   SKYDROPX_CLIENT_ID: z.string().min(1).optional(),
   SKYDROPX_CLIENT_SECRET: z.string().min(1).optional(),
-  // Token largo y aleatorio que va en la URL del webhook registrado en Skydropx
-  // (`/coffee/webhooks/skydropx/<token>`). Sin él, el webhook responde 404.
+  // Secreto del webhook de Skydropx: el valor del encabezado `Authorization:
+  // Bearer <token>` del formulario de webhooks (o el final de la URL
+  // `/coffee/webhooks/skydropx/<token>`). Sin él, el webhook responde 404.
   SKYDROPX_WEBHOOK_TOKEN: z.string().min(24).optional(),
   // Comprar la guía sola apenas se confirma el pago. "false" = el equipo la
   // genera con un botón en el panel.
