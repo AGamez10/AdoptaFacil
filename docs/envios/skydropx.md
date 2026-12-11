@@ -6,7 +6,10 @@ de cada lote, como antes.
 
 ## Qué ve el comprador
 
-1. En `/c/:code` escribe departamento (lista fija), ciudad y, si lo sabe, código postal.
+1. En `/c/:code` escribe departamento (lista fija), ciudad y, si lo sabe, código postal. Si lo deja
+   vacío, la API lo pone según la ciudad (Skydropx Colombia lo exige): tabla de los 1.122 municipios
+   en `apps/api/src/modules/coffee/colombia-postal-codes.data.ts` (GeoNames, CC BY 4.0, el código
+   más bajo de cada municipio). Si no reconoce la ciudad, usa el de la capital del departamento.
 2. Toca **Calcular envío**: la API cotiza en vivo con Skydropx y muestra hasta 4 opciones
    (paquetería, servicio, días hábiles y precio), con la más económica preseleccionada.
 3. Paga en Mercado Pago el café + la tarifa elegida. El precio va firmado por el servidor
@@ -46,7 +49,7 @@ SKYDROPX_ORIGIN_STREET=<dirección>
 SKYDROPX_ORIGIN_NEIGHBORHOOD=<barrio>
 SKYDROPX_ORIGIN_CITY=<ciudad>
 SKYDROPX_ORIGIN_DEPARTMENT=<departamento>
-SKYDROPX_ORIGIN_POSTAL_CODE=<6 dígitos, opcional>
+SKYDROPX_ORIGIN_POSTAL_CODE=<6 dígitos; si falta, se usa el de la ciudad de la bodega>
 # Caja: cm para hasta 2 bolsas (crece en alto cada 2) y gramos del empaque
 SKYDROPX_PARCEL_CM=25x18x10
 SKYDROPX_PACKAGING_GRAMS=150

@@ -510,17 +510,7 @@ export function PublicCoffeePage() {
                       }
                     />
                     <p className="text-xs text-muted-foreground">
-                      6 números. Ayuda a que la paquetería ubique mejor tu dirección; si no lo
-                      sabes, búscalo en{' '}
-                      <a
-                        href="https://visor.codigopostal.gov.co/472/visor/"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline"
-                      >
-                        codigopostal.gov.co
-                      </a>
-                      .
+                      Si no lo sabes, déjalo vacío: lo calculamos con tu ciudad.
                     </p>
                   </div>
                   {liveShipping && (
