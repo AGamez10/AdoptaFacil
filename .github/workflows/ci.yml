@@ -198,6 +198,14 @@ jobs:
         run: docker compose -p adoptafacil-ci -f deploy/compose.yaml --env-file deploy/.env build
 
       # migrate (migraciones + rotación del rol + postura RLS) -> api sana -> Caddy.
+      # Algunos runners alojados de GitHub traen algo escuchando en 80/443 y
+      # Caddy no puede publicar ("address already in use"). Se muestra qué es y
+      # se libera: en el VPS esos puertos solo los usa Caddy.
+      - name: Free ports 80/443 on the runner
+        run: |
+          sudo ss -ltnp '( sport = :80 or sport = :443 )' || true
+          sudo fuser -k 80/tcp 443/tcp || true
+
       - name: Start stack
         run: docker compose -p adoptafacil-ci -f deploy/compose.yaml --env-file deploy/.env up -d --wait --wait-timeout 300
 
