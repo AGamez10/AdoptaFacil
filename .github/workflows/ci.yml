@@ -138,6 +138,11 @@ jobs:
       # RAM, termina sin memoria y vuelve lentas las colas de correo.
       - name: Integration + RLS no-leak (smoke /health + cross-org isolation)
         run: |
+          # DIAGNÓSTICO TEMPORAL: cada 10 s, quién bloquea a quién.
+          (while true; do
+            psql "$PG_URL" -Atc "SELECT now()::time, w.pid, left(w.query,120), '<= BLOQUEA', b.pid, b.state, b.application_name, now()-b.xact_start, left(b.query,300) FROM pg_stat_activity w JOIN LATERAL unnest(pg_blocking_pids(w.pid)) bp ON true JOIN pg_stat_activity b ON b.pid = bp WHERE now()-w.query_start > interval '5 seconds'" 2>/dev/null | sed 's/^/[LOCKDIAG] /'
+            sleep 10
+          done) &
           for shard in 1/4 2/4 3/4 4/4; do
             pnpm --filter @adoptafacil/api run test:integration --shard=$shard --testTimeout=120000
           done
