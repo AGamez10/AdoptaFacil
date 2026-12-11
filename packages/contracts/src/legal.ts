@@ -4,7 +4,8 @@
 // registra su aceptación con la MISMA versión y el MISMO hash. El texto vive en
 // `docs/legal/<slug>/<version>.md` y es inmutable: cambiar una sola letra exige
 // publicar una versión nueva (una prueba de la API compara el hash del archivo
-// con el registrado aquí). Todos los textos son BORRADOR sujeto a abogado.
+// con el registrado aquí). Desde la versión 2026-12-10 los textos están aprobados
+// por el dueño y se publican sin aviso de borrador.
 
 import { type AccountType, Role } from './auth';
 
@@ -46,7 +47,8 @@ export interface LegalDocumentDescriptor {
   /** SHA-256 (hex) del archivo `docs/legal/<slug>/<version>.md`. */
   sha256: string;
   acceptance: LegalDocumentAcceptance;
-  /** Mientras sea `true`, la web muestra el aviso de borrador sujeto a abogado. */
+  /** Si es `true`, la web marca el texto como borrador. Las versiones vigentes
+   *  (2026-12-10) están aprobadas y van en `false`. */
   draft: boolean;
 }
 
@@ -56,91 +58,91 @@ export const LEGAL_DOCUMENTS: readonly LegalDocumentDescriptor[] = [
     key: 'terms',
     slug: 'terminos',
     title: 'Términos y condiciones de uso',
-    version: '2026-10-15',
-    sha256: '2364d0e9428495f8561601756eeaada12afbceeccac59c3f6da87e87c57ff50a',
+    version: '2026-12-10',
+    sha256: '8cfecbfbc9e71e0f30ca5b130c6215b358cf07526add43ee881afc2f63116529',
     acceptance: 'required',
-    draft: true,
+    draft: false,
   },
   {
     key: 'platform_scope',
     slug: 'alcance',
     title: 'Qué es y qué no es AdoptaFácil',
-    version: '2026-10-15',
-    sha256: 'b96c62ceaf7302aa3d0b3d44cbeadd34e724fc97f8debecdcf6138ade4793ab2',
+    version: '2026-12-10',
+    sha256: '60fa19f437af058ccfc9a37d97ba9b3757764c74f45ffe1e875e1fe30a86a063',
     acceptance: 'required',
-    draft: true,
+    draft: false,
   },
   {
     key: 'org_terms',
     slug: 'condiciones-organizaciones',
     title: 'Condiciones para organizaciones y acuerdo de tratamiento de datos',
-    version: '2026-11-23',
-    sha256: 'cbd796180f6699bfc92b052d4f9c3f68272992f6ec2df0483582d17a12a0be19',
+    version: '2026-12-10',
+    sha256: '18261bfd409a0ad0b877aa152ea41d2b3563b94a2180be3ad84e93437b39a0bb',
     acceptance: 'required_organization',
-    draft: true,
+    draft: false,
   },
   {
     key: 'member_terms',
     slug: 'condiciones-miembros-equipo',
     title: 'Condiciones para miembros de un equipo',
-    version: '2026-11-21',
-    sha256: '7533e4b458d92b2d03b9204ad7b1d89da38585a98a6499fba106507061dba3f8',
+    version: '2026-12-10',
+    sha256: 'db3e51e35d772e42cd09949dded8643bdd3e1b34201daac44a1069a022752297',
     acceptance: 'required_member',
-    draft: true,
+    draft: false,
   },
   {
     key: 'privacy_policy',
     slug: 'politica-de-datos',
     title: 'Política de tratamiento de datos personales',
-    version: '2026-11-07',
-    sha256: '7235d2aa6a984162c19acc8343971006191b8b94e3eb59d7de4e928d1f59a29a',
+    version: '2026-12-10',
+    sha256: '0fe04fc202e4c112a848f7f211baeb72162c1eba0578e42528dbf6f65a05d6cd',
     acceptance: 'required',
-    draft: true,
+    draft: false,
   },
   {
     key: 'data_authorization',
     slug: 'autorizacion-datos',
     title: 'Autorización para el tratamiento de datos personales',
-    version: '2026-10-15',
-    sha256: 'dcbe0d15701e52a5c15cc362db53c2953f245569285a1fe6ce90976ff2d27ab7',
+    version: '2026-12-10',
+    sha256: 'c0a2ca7c0734474f34eb5af103362b2a09ce3ebc8ad7005145a201a90ea4bc54',
     acceptance: 'required',
-    draft: true,
+    draft: false,
   },
   {
     key: 'commercial_authorization',
     slug: 'autorizacion-comercial',
     title: 'Autorización opcional para usos comerciales',
-    version: '2026-10-15',
-    sha256: 'fed58fb883ace5ff2cbf50404afa90cd0177869c0bc45a3382ba61f9ca2712ae',
+    version: '2026-12-10',
+    sha256: 'e6a90600b7c8996c11f6b684a2fdb5ad992ca23c7cbe3683f696fedb8f289d4b',
     acceptance: 'optional',
-    draft: true,
+    draft: false,
   },
   {
     key: 'ai_training_authorization',
     slug: 'autorizacion-ia',
     title: 'Autorización opcional para mejorar el producto y entrenar inteligencia artificial',
-    version: '2026-10-15',
-    sha256: '6ce09cd843b841705d66f444ba2b702e2853dc6d7d0c07bb8642ed8803d9c09d',
+    version: '2026-12-10',
+    sha256: '29b8ac6eaa0bfd8018ca7ee30b9fbd4e855749330f9a8aec23631cf9d69549ea',
     acceptance: 'optional',
-    draft: true,
+    draft: false,
   },
   {
     key: 'privacy_notice',
     slug: 'aviso-de-privacidad',
     title: 'Aviso de privacidad',
-    version: '2026-10-15',
-    sha256: '5d1cca885525bcce60e050dc5a90588dc5926bb8c3d5d2189d6c202c3b273b45',
+    version: '2026-12-10',
+    sha256: 'fb57773900ed2a009389fe5c2d011c4cbcfccd0401e3780777bb1d0267cf044b',
     acceptance: 'informative',
-    draft: true,
+    draft: false,
   },
   {
     key: 'cookies_policy',
     slug: 'cookies',
     title: 'Política de cookies',
-    version: '2026-11-07',
-    sha256: 'dc9804e06742a02d16b6f422f34aaa375d191ac0e09880998e6e58bc26c1ee80',
+    version: '2026-12-10',
+    sha256: '1a9d157e6449d2a80088f23e941d94b2fc26b5728f6d21cde2bd2f59f1f683b2',
     acceptance: 'informative',
-    draft: true,
+    draft: false,
   },
 ];
 
