@@ -41,6 +41,14 @@ describe('documentos legales publicados', () => {
     }
   });
 
+  it('los textos aprobados no llevan aviso de borrador ni notas de revisión', () => {
+    for (const doc of LEGAL_DOCUMENTS.filter((d) => !d.draft)) {
+      const text = readFileSync(join(DOCS_DIR, doc.slug, `${doc.version}.md`), 'utf8');
+      expect(text).not.toMatch(/BORRADOR|⟦(ABOGADO|CONTADOR)/);
+      expect(text).toContain('Última actualización: 10 de diciembre de 2026');
+    }
+  });
+
   it('claves y slugs son únicos', () => {
     expect(new Set(LEGAL_DOCUMENTS.map((d) => d.key)).size).toBe(LEGAL_DOCUMENTS.length);
     expect(new Set(LEGAL_DOCUMENTS.map((d) => d.slug)).size).toBe(LEGAL_DOCUMENTS.length);

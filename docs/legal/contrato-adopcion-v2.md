@@ -1,11 +1,11 @@
-# Contrato de adopción v2: fuentes, cambios y revisión del abogado
+# Contrato de adopción v2: fuentes y cambios
 
 Texto fuente: [`packages/contracts/src/adoptions-contract-template.ts`](../../packages/contracts/src/adoptions-contract-template.ts).
 El PDF de la api y la vista previa de la web salen de esa misma función, así que lo que la persona
 lee en pantalla es lo que firma y lo que recibe por correo.
 
-> Este documento no es asesoría jurídica. Es la base técnica para que el abogado del cliente valide
-> el texto antes de usarlo en un piloto con adoptantes reales (ver la última sección).
+> **Estado: aprobado.** El dueño confirmó el 2026-12-11 que el texto del contrato está aprobado.
+> La última sección queda como registro de lo que se pidió validar.
 
 ## Versionado
 
@@ -68,7 +68,7 @@ Las referencias sin enlace se citaron por conocimiento previo y el abogado debe 
 fuente oficial (SUIN-Juriscol o Secretaría del Senado), en especial el art. 46A de la Ley 84 en su
 redacción vigente y la compilación del Decreto 2364 en el Decreto 1074.
 
-## Qué debe validar el abogado antes del piloto
+## Qué se pidió validar al abogado (cerrado: texto aprobado)
 
 1. **Naturaleza del contrato**: si la entrega gratuita con cargas se sostiene como donación modal y si
    el art. 1483 del Código Civil basta para pedir la restitución una vez transferida la propiedad.

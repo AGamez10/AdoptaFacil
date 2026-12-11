@@ -1,6 +1,6 @@
 # Revisión de las respuestas del asesor (2026-10-16)
 
-> **Insumo, no dictamen.** Las respuestas del asesor de IA del cliente (recibidas el 2026-10-16) se contrastaron con los textos versión 2026-10-15 y con el código. Toda cita de norma, artículo o plazo que aquí aparece sigue **pendiente de validación del abogado o del contador** antes de tomarse como cierta.
+> **Cerrado (2026-12-11).** El dueño confirmó que los textos legales están aprobados; la versión 2026-12-10 se publica sin aviso de borrador ni notas ⟦ABOGADO⟧. Este archivo queda como registro de cómo se contrastaron las respuestas del asesor (recibidas el 2026-10-16) con los textos versión 2026-10-15. Lo que sigue abierto abajo son datos operativos del dueño (países, proveedores, plazos), no revisión legal.
 
 ## 1. Preguntas, insumo recibido y qué sigue abierto
 

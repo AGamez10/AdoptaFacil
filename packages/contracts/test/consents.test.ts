@@ -15,13 +15,14 @@ describe('THIRD_PARTY_CONSENT_TEXTS', () => {
 });
 
 describe('docs/legal/autorizacion-reportes-organizacion', () => {
-  it('el archivo para el abogado contiene el texto vigente, palabra por palabra', () => {
+  it('el archivo publicado contiene el texto vigente, palabra por palabra', () => {
     const { version, text } = THIRD_PARTY_CONSENT_TEXTS.org_report_identification;
     const file = readFileSync(
       join(__dirname, '../../../docs/legal/autorizacion-reportes-organizacion', `${version}.md`),
       'utf8',
     );
     expect(file).toContain(text);
-    expect(file).toContain('BORRADOR SUJETO A REVISIÓN DE ABOGADO');
+    expect(file).not.toContain('BORRADOR');
+    expect(file).toContain('Última actualización: 10 de diciembre de 2026');
   });
 });

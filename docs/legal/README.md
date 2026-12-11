@@ -1,20 +1,20 @@
-# Textos legales de AdoptaFácil (borradores para abogado)
+# Textos legales de AdoptaFácil
 
-> **Nada de esta carpeta es asesoría jurídica.** Son borradores redactados para que un abogado los revise, ajuste y firme antes del lanzamiento. Cada texto lo dice en su primera línea.
+> **Estado: aprobados.** El dueño confirmó el 2026-12-11 que los textos legales (términos, alcance, política de datos, autorizaciones, condiciones para organizaciones y para miembros, aviso de privacidad, cookies, autorización para reportes y contrato de adopción) están aprobados. Desde la versión **2026-12-10** se publican sin aviso de borrador, con "Última actualización: 10 de diciembre de 2026". Las versiones anteriores se conservan sin cambios como prueba de lo que cada persona aceptó.
 
 ## Qué hay
 
 | Documento                                                                         | Archivo                                    | ¿Quién lo acepta?                                                           |
 | --------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------- |
-| Términos y condiciones de uso                                                     | `terminos/2026-10-15.md`                   | Toda cuenta y todo donante sin cuenta (casilla 1)                           |
-| Qué es y qué no es AdoptaFácil (principios, límites, reportes)                    | `alcance/2026-10-15.md`                    | Forma parte de los términos (casilla 1)                                     |
-| Autorización para el tratamiento de datos                                         | `autorizacion-datos/2026-10-15.md`         | Toda cuenta y todo donante sin cuenta (casilla 2, separada de los términos) |
-| Política de tratamiento de datos personales                                       | `politica-de-datos/2026-11-07.md`          | Se acepta con la autorización (casilla 2)                                   |
-| Condiciones para organizaciones y acuerdo de tratamiento de datos (transmisión)   | `condiciones-organizaciones/2026-11-23.md` | Solo cuentas de organización (casilla 3)                                    |
-| Autorización opcional para usos comerciales                                       | `autorizacion-comercial/2026-10-15.md`     | Opcional, nunca marcada, revocable (casilla 4)                              |
-| Autorización opcional para mejorar el producto y entrenar inteligencia artificial | `autorizacion-ia/2026-10-15.md`            | Opcional, aparte de la comercial, nunca marcada, revocable (casilla 5)      |
-| Aviso de privacidad                                                               | `aviso-de-privacidad/2026-10-15.md`        | Informativo                                                                 |
-| Política de cookies                                                               | `cookies/2026-11-07.md`                    | Informativo (hoy solo hay cookies necesarias)                               |
+| Términos y condiciones de uso                                                     | `terminos/2026-12-10.md`                   | Toda cuenta y todo donante sin cuenta (casilla 1)                           |
+| Qué es y qué no es AdoptaFácil (principios, límites, reportes)                    | `alcance/2026-12-10.md`                    | Forma parte de los términos (casilla 1)                                     |
+| Autorización para el tratamiento de datos                                         | `autorizacion-datos/2026-12-10.md`         | Toda cuenta y todo donante sin cuenta (casilla 2, separada de los términos) |
+| Política de tratamiento de datos personales                                       | `politica-de-datos/2026-12-10.md`          | Se acepta con la autorización (casilla 2)                                   |
+| Condiciones para organizaciones y acuerdo de tratamiento de datos (transmisión)   | `condiciones-organizaciones/2026-12-10.md` | Solo cuentas de organización (casilla 3)                                    |
+| Autorización opcional para usos comerciales                                       | `autorizacion-comercial/2026-12-10.md`     | Opcional, nunca marcada, revocable (casilla 4)                              |
+| Autorización opcional para mejorar el producto y entrenar inteligencia artificial | `autorizacion-ia/2026-12-10.md`            | Opcional, aparte de la comercial, nunca marcada, revocable (casilla 5)      |
+| Aviso de privacidad                                                               | `aviso-de-privacidad/2026-12-10.md`        | Informativo                                                                 |
+| Política de cookies                                                               | `cookies/2026-12-10.md`                    | Informativo (hoy solo hay cookies necesarias)                               |
 
 En la web se leen en `/legal`, `/legal/<slug>` y `/legal/<slug>/<versión>`.
 
@@ -54,15 +54,21 @@ Todo vive en **un solo lugar**: `LEGAL_CONTROLLER` en `packages/contracts/src/le
 
 **Versión 2026-11-23 de las Condiciones para organizaciones.** Solo cambia la sección 5: (1) deja dicho que AdoptaFácil solo cobra su servicio de software y nunca parte de las donaciones; (3) ya no promete factura electrónica en todo caso: comprobante de cada cobro con la identificación tributaria, factura cuando la ley lo exija, y sin IVA mientras el titular no sea responsable. Los propietarios de organizaciones verán el diálogo de nueva versión una vez.
 
+**Versión 2026-12-10 de todos los textos (aprobados).** No cambia el contenido: quita el aviso "BORRADOR SUJETO A REVISIÓN DE ABOGADO" y las notas ⟦ABOGADO⟧ y ⟦CONTADOR⟧, deja sin corchetes los valores que ya estaban escritos (15 días, 30 días, 72 horas, 10 años), pone "Última actualización: 10 de diciembre de 2026" y, en la política, "Vigencia: desde el 10 de diciembre de 2026". Como cambia la versión, cada cuenta verá una vez el diálogo para aceptar la nueva versión de los textos obligatorios, y las autorizaciones opcionales (comercial e IA) quedan pendientes de volver a darse con la versión nueva. La autorización para reportes de una organización pasa a 2026-12-10 con el mismo texto y huella; las autorizaciones ya dadas siguen vigentes.
+
 ## Datos que faltan (marcados ⟦así⟧ en los textos o en `LEGAL_CONTROLLER`)
 
-- Nombre, NIT, dirección y ciudad de la persona natural: **completados desde el RUT** (2026-11-23). Falta la matrícula mercantil (si existe). Luego, razón social y NIT de la sociedad. Fecha de publicación. Dominio: adoptafacil.org (ya completado).
+No son revisión legal: son datos del dueño. En la versión 2026-12-10 quedan ⟦PLAZO⟧ en "Qué es y qué no es" (atención de reportes y conservación de evidencia) y en la política (sección 11), y el país de Hostinger, Cloudflare y Mercado Pago y los proveedores de correo y de copias de seguridad en la política (sección 7). Al completarlos se publica una versión nueva.
+
+- Nombre, NIT, dirección y ciudad de la persona natural: **completados desde el RUT** (2026-11-23). Falta la matrícula mercantil (si existe). Luego, razón social y NIT de la sociedad. Fecha de publicación: 10 de diciembre de 2026 (completada). Dominio: adoptafacil.org (ya completado).
 - Encargados: Hostinger (VPS), Cloudflare (dominio y red), correo, copias de seguridad y Mercado Pago (cuenta propia de cada organización), en la política, sección 7. Falta confirmar el **país del centro de datos** elegido al contratar; como Hostinger es extranjera, puede ser transferencia internacional. Proveedores de correo y copias de seguridad, y el país donde procesa cada uno: pendientes.
 - Plazos: conservación de datos tras cerrar la cuenta, conservación de evidencia de reportes, atención de reportes, aviso de cambios (propuesto 15 días), aviso de precios (30 días), aviso de incidentes a organizaciones (72 horas), exportación al terminar (30 días), registro de trazabilidad (10 años).
 
 Las respuestas del asesor del cliente a estas preguntas, contrastadas con los textos, están en `revision-asesor.md`, junto con el checklist de transferencia internacional y la tabla del acuerdo encargado-responsable.
 
-## Preguntas para el abogado
+## Preguntas que se hicieron al abogado (cerradas)
+
+Se conservan como registro. El dueño confirmó que los textos están aprobados (2026-12-11) y la versión 2026-12-10 ya no lleva las notas ⟦ABOGADO⟧ ni ⟦CONTADOR⟧.
 
 1. Reparto responsable/encargado propuesto y validez del acuerdo de transmisión (Decreto 1074 de 2015, art. 2.2.2.25.5.2).
 2. Transferencia internacional según la región final de los servidores (Ley 1581, art. 26) y si hace falta declaración de conformidad ante la SIC.
