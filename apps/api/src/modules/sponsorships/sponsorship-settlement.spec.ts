@@ -65,7 +65,7 @@ function setup(
   } as unknown as PrismaService;
   const audit = { record: jest.fn(async () => undefined) } as unknown as AuditService;
   const confirmations = {
-    confirmAttempt: jest.fn(async () => undefined),
+    confirmAttempt: jest.fn(async () => true),
   } as unknown as SponsorshipPaymentPollerService;
   const verify = jest.fn(async () => {
     const verified = options.verified ?? event();
@@ -104,6 +104,15 @@ describe('SponsorshipSettlementService (aviso de Orders de un mes de apadrinamie
     });
     expect(verify).toHaveBeenCalledWith({}, 'sig', { mercadopagoCollector: COLLECTOR });
     expect(confirmations.confirmAttempt).toHaveBeenCalledWith(ROW);
+  });
+
+  it('a repeated notification of a month another call already confirmed is not reported as applied', async () => {
+    const { service, confirmations } = setup();
+    (confirmations.confirmAttempt as jest.Mock).mockResolvedValueOnce(false);
+    await expect(service.applyMercadoPagoOrder(REF, {}, 'sig')).resolves.toEqual({
+      matched: true,
+      confirmed: false,
+    });
   });
 
   it('a bad signature or unreadable order is refused (403) and settles nothing', async () => {

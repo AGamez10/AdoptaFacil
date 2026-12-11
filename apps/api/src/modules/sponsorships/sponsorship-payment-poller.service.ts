@@ -107,18 +107,20 @@ export class SponsorshipPaymentPollerService {
    * month. Shared by this poller, the Mercado Pago notification and a driver
    * that settles on the spot.
    */
-  async confirmAttempt(row: PendingAttemptRow): Promise<void> {
+  async confirmAttempt(row: PendingAttemptRow): Promise<boolean> {
     const confirmed = await this.prisma.withOrgContext(row.organization_id, async (tx) => {
-      const attempt = await tx.sponsorshipPaymentAttempt.findUnique({
-        where: { id: row.attempt_id },
-      });
-      if (!attempt || attempt.result !== 'pending') {
-        return null; // already resolved by a previous poll run (idempotent)
-      }
-      await tx.sponsorshipPaymentAttempt.update({
-        where: { id: row.attempt_id },
+      // Claim the attempt in ONE conditional update: Mercado Pago may deliver
+      // the same notification several times at once, and a read-then-write
+      // let each of them see it still pending and confirm the month again
+      // (duplicate audit, duplicate emails). The row lock of this UPDATE makes
+      // every other caller wait and then match nothing (idempotent).
+      const claimed = await tx.sponsorshipPaymentAttempt.updateMany({
+        where: { id: row.attempt_id, result: 'pending' },
         data: { result: 'paid' },
       });
+      if (claimed.count === 0) {
+        return null; // already resolved by another notification or poll run
+      }
       const payment = await tx.sponsorshipPayment.update({
         where: { id: row.sponsorship_payment_id },
         data: { status: 'paid', paidAt: new Date() },
@@ -161,6 +163,7 @@ export class SponsorshipPaymentPollerService {
     if (confirmed) {
       await this.notifyConfirmed(row.organization_id, confirmed);
     }
+    return confirmed !== null;
   }
 
   /**
