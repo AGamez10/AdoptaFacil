@@ -334,6 +334,16 @@ describe('temporada navideña en los correos', () => {
     expect(email.html).toContain('Felices fiestas.');
   });
 
+  it('un color elegido en el editor se respeta aunque sea Navidad', () => {
+    const email = composeEmail(donation, { ...donation.defaults, accentColor: 'purple' }, data, {
+      webBaseUrl: WEB,
+      season: 'navidad',
+    });
+    expect(email.html).toContain('background:#8E6CC8');
+    expect(email.html).not.toContain('#C8302F');
+    expect(email.html).toContain('Felices fiestas.');
+  });
+
   it('el correo sin plantilla también se viste en temporada', () => {
     expect(composePlainEmail('Aviso', 'Hola', WEB, 'navidad').html).toContain('Felices fiestas.');
   });

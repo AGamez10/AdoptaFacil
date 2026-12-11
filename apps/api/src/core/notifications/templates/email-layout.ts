@@ -155,7 +155,9 @@ export function renderLayout(input: LayoutInput): string {
 
   const festive = input.season === 'navidad' && !SOBER_THEMES.has(input.theme);
   const topBar =
-    festive && !branded
+    // La cinta solo reemplaza el color por defecto: si el editor eligió un
+    // color, o la organización tiene marca, ese color se respeta.
+    festive && !branded && !input.accentColor
       ? XMAS_RIBBON
       : `<tr><td style="height:6px;line-height:6px;font-size:0;background:${accent};">&nbsp;</td></tr>`;
   const greeting = festive ? XMAS_GREETING(theme.soft) : '';
