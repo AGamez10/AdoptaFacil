@@ -531,6 +531,7 @@ describe('Café: lotes con QR, checkout con stock y aporte a la campaña elegida
           reservedUntil: new Date(realNow() - 60_000),
           createdAt: undefined,
           updatedAt: undefined,
+          shipmentEvents: [],
         },
       });
     });

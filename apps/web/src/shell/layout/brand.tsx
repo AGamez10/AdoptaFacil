@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Logo } from '@adoptafacil/ui';
+import { SeasonHat } from '../season';
 
 export interface BrandProps {
   className?: string;
@@ -18,14 +19,17 @@ export interface BrandProps {
  * logo asset (see `Logo`), never a text initial. Con `to`, siempre redirige
  * al inicio del lugar donde se muestra (requisito: el logo nunca es decorativo). */
 export function Brand({ className, inverse = false, to, withWordmark = true }: BrandProps) {
+  // En temporada (Navidad) la marca lleva un gorro; fuera de ella, nada cambia.
   const logo = (
-    <Logo
-      variant="mark"
-      tone={inverse ? 'dark' : 'light'}
-      size="sm"
-      withWordmark={withWordmark}
-      className={className}
-    />
+    <SeasonHat>
+      <Logo
+        variant="mark"
+        tone={inverse ? 'dark' : 'light'}
+        size="sm"
+        withWordmark={withWordmark}
+        className={className}
+      />
+    </SeasonHat>
   );
   if (!to) return logo;
   return (

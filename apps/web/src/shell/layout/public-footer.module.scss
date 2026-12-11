@@ -114,6 +114,14 @@
   cursor: pointer;
 }
 
+.footer__season {
+  max-width: var(--af-container);
+  margin: 0 auto;
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+  padding: 1rem 1.25rem;
+  color: rgb(255 255 255 / 0.88);
+}
+
 .footer__meta {
   max-width: var(--af-container);
   margin: 0 auto;

@@ -54,6 +54,8 @@ export const EMAIL_EVENT_KEYS = [
   'org.rte_expired',
   'animals.clinical_reminder',
   'coffee.refund_notice',
+  'coffee.shipment_on_the_way',
+  'coffee.shipment_delivered',
   'sponsorship.payment_received',
   'plan.activated',
   'plan.charged',

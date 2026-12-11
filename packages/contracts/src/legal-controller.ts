@@ -117,7 +117,7 @@ export function renderLegalTemplate(text: string, c: LegalController = LEGAL_CON
 /**
  * Aviso que llevan TODOS los reportes, certificados, constancias, carnés y
  * contratos que genera la plataforma (Términos, sección 15).
- * TODO(client): ⟦ABOGADO/CONTADOR⟧ validar redacción.
+ * Redacción aprobada con los textos legales versión 2026-12-10.
  */
 export const PLATFORM_DOCUMENT_NOTICE =
   'Documento generado por la plataforma AdoptaFácil con la información registrada por la organización. ' +

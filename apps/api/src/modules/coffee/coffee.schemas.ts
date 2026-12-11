@@ -79,6 +79,25 @@ export const reversePhysicalSaleSchema = z.object({ reason: text(3, 500) });
 
 export const physicalSalesQuerySchema = z.object({ lotId: uuid.optional() });
 
+const postalCode = z
+  .string()
+  .trim()
+  .transform((v) => (v === '' ? undefined : v))
+  .pipe(
+    z
+      .string()
+      .regex(/^[0-9]{6}$/, 'El código postal tiene 6 números')
+      .optional(),
+  );
+
+export const shippingQuoteSchema = z.object({
+  lotId: uuid,
+  quantity: z.number().int().min(1).max(COFFEE_MAX_UNITS_PER_ORDER),
+  city: text(2, 80),
+  department: text(2, 80),
+  postalCode: postalCode.optional(),
+});
+
 export const checkoutSchema = z.object({
   lotId: uuid,
   quantity: z.number().int().min(1).max(COFFEE_MAX_UNITS_PER_ORDER),
@@ -93,7 +112,9 @@ export const checkoutSchema = z.object({
     address: text(5, 200),
     city: text(2, 80),
     department: text(2, 80),
+    postalCode: postalCode.optional(),
   }),
+  shippingQuoteToken: z.string().trim().min(20).max(1500).optional(),
   acceptPrivacy: z.literal(true, {
     message: 'Debes autorizar el tratamiento de tus datos para el envío.',
   }),

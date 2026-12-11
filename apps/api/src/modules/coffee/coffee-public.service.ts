@@ -40,6 +40,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { COFFEE_CODE_ALPHABET } from './coffee-admin.service';
 import { CoffeeCheckoutClient } from './coffee-checkout.client';
+import { CoffeeShippingService, destinationKey } from './coffee-shipping.service';
 import { coffeeCampaignOption } from './coffee-lot-approvals';
 
 type Tx = Prisma.TransactionClient;
@@ -132,6 +133,7 @@ export class CoffeePublicService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly checkout: CoffeeCheckoutClient,
+    private readonly shipping: CoffeeShippingService,
     @Inject(NOTIFICATION_PORT) private readonly notifications: NotificationPort,
     config: ConfigService<Env, true>,
   ) {
@@ -157,7 +159,11 @@ export class CoffeePublicService {
     );
     const data = rows[0]?.data;
     if (!data) throw new NotFoundException('Café no encontrado');
-    return { ...data, onlineCheckout: this.checkout.isConfigured() };
+    return {
+      ...data,
+      onlineCheckout: this.checkout.isConfigured(),
+      shippingQuotes: this.shipping.isEnabled(),
+    };
   }
 
   /** La tienda pública: presentaciones con un lote a la venta, para comprar
@@ -185,6 +191,13 @@ export class CoffeePublicService {
     );
     const data = rows[0]?.data;
     if (!data) throw new NotFoundException('Pedido no encontrado');
+    if (data.shipping) {
+      data.shipping.events ??= [];
+      data.shipping.trackingUrl = this.shipping.trackingUrl(data.shipping.trackingNumber);
+      if (data.shipping.trackingNumber || data.shipping.status === 'label_pending') {
+        this.shipping.refreshInBackground(reference, data.shipping.syncedAt, data.shipping.status);
+      }
+    }
     return data;
   }
 
@@ -200,6 +213,22 @@ export class CoffeePublicService {
       );
     }
     if (!COFFEE_CODE_PATTERN.test(code)) throw new NotFoundException('Café no encontrado');
+    // Con Skydropx, el envío es la tarifa que el comprador eligió (firmada por
+    // el servidor al cotizar, ligada al lote, las bolsas y el destino).
+    let shippingQuote: ReturnType<CoffeeShippingService['verifyQuoteToken']> | null = null;
+    if (this.shipping.isEnabled()) {
+      if (!input.shippingQuoteToken) {
+        throw new ConflictException({
+          code: 'SHIPPING_QUOTE_REQUIRED',
+          message: 'Calcula y elige cómo quieres recibir tu café antes de pagar.',
+        });
+      }
+      shippingQuote = this.shipping.verifyQuoteToken(input.shippingQuoteToken, {
+        lotId: input.lotId,
+        quantity: input.quantity,
+        dest: destinationKey(input.buyer.department, input.buyer.city, input.buyer.postalCode),
+      });
+    }
     const owners = await this.prisma.$queryRaw<Array<{ owner: string | null }>>(
       Prisma.sql`SELECT coffee_checkout_owner(${code}, ${input.lotId}::uuid) AS owner`,
     );
@@ -272,6 +301,7 @@ export class CoffeePublicService {
         lot.contributionBps,
       );
       const now = new Date();
+      const shippingFeeCop = shippingQuote ? shippingQuote.priceCop : lot.shippingFeeCop;
       const created = await tx.coffeeOrder.create({
         data: {
           organizationId: teamId,
@@ -279,8 +309,13 @@ export class CoffeePublicService {
           reference,
           quantity: input.quantity,
           unitPriceCop: lot.salePriceCop,
-          shippingFeeCop: lot.shippingFeeCop,
-          totalCop: lot.salePriceCop * input.quantity + lot.shippingFeeCop,
+          shippingFeeCop,
+          totalCop: lot.salePriceCop * input.quantity + shippingFeeCop,
+          shippingPostalCode: input.buyer.postalCode ?? null,
+          shippingCarrier: shippingQuote?.carrier ?? null,
+          shippingService: shippingQuote?.service ?? null,
+          shippingDays: shippingQuote?.days ?? null,
+          shippingRateId: shippingQuote?.rateId ?? null,
           contributionPerUnitCop: perUnit,
           contributionTotalCop: perUnit * input.quantity,
           campaignId: campaign.id,
@@ -493,6 +528,8 @@ export class CoffeePublicService {
     if ('notify' in outcome && outcome.notify) {
       if (outcome.notify === 'paid') {
         await this.sendReceipt(teamId, outcome.order, outcome.productName, outcome.lotCode);
+        // Compra la guía en segundo plano: el webhook responde ya.
+        this.shipping.afterPaid(teamId, outcome.order.id);
       } else {
         await this.sendRefundNotice(outcome.order.buyerEmail, outcome.order.reference);
       }
@@ -536,7 +573,9 @@ export class CoffeePublicService {
           '(20 % del margen bruto de cada bolsa), por eso este correo es tu comprobante de compra ' +
           'y no un certificado de donación.\n\n' +
           `Referencia: ${order.reference}\n${link}\n\n` +
-          'Te avisaremos cuando enviemos tu café.',
+          (this.shipping.isEnabled()
+            ? 'Te escribiremos con el número de guía apenas lo despachemos.'
+            : 'Te avisaremos cuando enviemos tu café.'),
         template: {
           event: 'coffee.purchase_receipt',
           data: {

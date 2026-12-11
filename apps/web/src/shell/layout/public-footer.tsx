@@ -9,6 +9,7 @@ import {
 } from '../../lib/contact';
 import { useFeature } from '../capabilities';
 import { openCookieSettings } from '../consent';
+import { SeasonFooterNote } from '../season';
 import { Brand } from './brand';
 import styles from './public-footer.module.scss';
 
@@ -140,6 +141,7 @@ export function PublicFooter() {
           </div>
         </nav>
       </div>
+      <SeasonFooterNote className={styles.footer__season} />
       <p className={styles.footer__meta}>
         © {new Date().getFullYear()} AdoptaFácil · Hecho en Colombia para los animales que esperan
         hogar

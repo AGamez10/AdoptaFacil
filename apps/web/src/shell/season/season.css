@@ -1,0 +1,265 @@
+/*
+ * Decoración de temporada (Navidad) de toda la plataforma. Solo se pinta lo
+ * que los componentes de `season-decor.tsx` montan, y esos solo se montan en
+ * temporada (`currentSeason()`), así que fuera de ella este archivo no cambia
+ * nada. Todo es CSS + SVG en línea: sin imágenes externas ni JavaScript por
+ * cuadro. El movimiento (luces que titilan, nieve que cae) existe solo si la
+ * persona no pidió movimiento reducido; en alto contraste se oculta.
+ */
+
+/* ---------- Guirnalda de luces ---------- */
+.af-garland {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -14px;
+  height: 24px;
+  pointer-events: none;
+  z-index: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' viewBox='0 0 240 24'%3E%3Cpath d='M0 3Q30 17 60 3T120 3T180 3T240 3' fill='none' stroke='%233E4A3F' stroke-width='1.3'/%3E%3Crect x='28' y='9' width='4' height='3.2' rx='.8' fill='%235E5A4E'/%3E%3Cellipse cx='30' cy='16' rx='3.3' ry='4.6' fill='%23D6453D'/%3E%3Cellipse cx='28.9' cy='14.4' rx='1' ry='1.5' fill='%23fff' opacity='.55'/%3E%3Crect x='88' y='9' width='4' height='3.2' rx='.8' fill='%235E5A4E'/%3E%3Cellipse cx='90' cy='16' rx='3.3' ry='4.6' fill='%23E8B84A'/%3E%3Cellipse cx='88.9' cy='14.4' rx='1' ry='1.5' fill='%23fff' opacity='.55'/%3E%3Crect x='148' y='9' width='4' height='3.2' rx='.8' fill='%235E5A4E'/%3E%3Cellipse cx='150' cy='16' rx='3.3' ry='4.6' fill='%232F8F5B'/%3E%3Cellipse cx='148.9' cy='14.4' rx='1' ry='1.5' fill='%23fff' opacity='.55'/%3E%3Crect x='208' y='9' width='4' height='3.2' rx='.8' fill='%235E5A4E'/%3E%3Cellipse cx='210' cy='16' rx='3.3' ry='4.6' fill='%236FAFD6'/%3E%3Cellipse cx='208.9' cy='14.4' rx='1' ry='1.5' fill='%23fff' opacity='.55'/%3E%3C/svg%3E")
+    repeat-x 0 0 / 240px 24px;
+}
+.af-garland[data-tone='dark'] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' viewBox='0 0 240 24'%3E%3Cpath d='M0 3Q30 17 60 3T120 3T180 3T240 3' fill='none' stroke='rgba(255,255,255,.5)' stroke-width='1.3'/%3E%3Crect x='28' y='9' width='4' height='3.2' rx='.8' fill='%235E5A4E'/%3E%3Cellipse cx='30' cy='16' rx='3.3' ry='4.6' fill='%23D6453D'/%3E%3Cellipse cx='28.9' cy='14.4' rx='1' ry='1.5' fill='%23fff' opacity='.55'/%3E%3Crect x='88' y='9' width='4' height='3.2' rx='.8' fill='%235E5A4E'/%3E%3Cellipse cx='90' cy='16' rx='3.3' ry='4.6' fill='%23E8B84A'/%3E%3Cellipse cx='88.9' cy='14.4' rx='1' ry='1.5' fill='%23fff' opacity='.55'/%3E%3Crect x='148' y='9' width='4' height='3.2' rx='.8' fill='%235E5A4E'/%3E%3Cellipse cx='150' cy='16' rx='3.3' ry='4.6' fill='%232F8F5B'/%3E%3Cellipse cx='148.9' cy='14.4' rx='1' ry='1.5' fill='%23fff' opacity='.55'/%3E%3Crect x='208' y='9' width='4' height='3.2' rx='.8' fill='%235E5A4E'/%3E%3Cellipse cx='210' cy='16' rx='3.3' ry='4.6' fill='%236FAFD6'/%3E%3Cellipse cx='208.9' cy='14.4' rx='1' ry='1.5' fill='%23fff' opacity='.55'/%3E%3C/svg%3E");
+}
+.af-garland::before,
+.af-garland::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' viewBox='0 0 240 24'%3E%3Ccircle cx='30' cy='16' r='7.5' fill='%23D6453D' opacity='.55'/%3E%3Ccircle cx='150' cy='16' r='7.5' fill='%232F8F5B' opacity='.55'/%3E%3C/svg%3E")
+    repeat-x 0 0 / 240px 24px;
+  filter: blur(3px);
+  opacity: 0.55;
+}
+.af-garland::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' viewBox='0 0 240 24'%3E%3Ccircle cx='90' cy='16' r='7.5' fill='%23E8B84A' opacity='.55'/%3E%3Ccircle cx='210' cy='16' r='7.5' fill='%236FAFD6' opacity='.55'/%3E%3C/svg%3E");
+}
+@media (prefers-reduced-motion: no-preference) {
+  .af-garland::before {
+    animation: af-twinkle 3.2s ease-in-out infinite alternate;
+  }
+  .af-garland::after {
+    animation: af-twinkle 3.2s ease-in-out -1.6s infinite alternate;
+  }
+}
+@keyframes af-twinkle {
+  from {
+    opacity: 0.15;
+  }
+  to {
+    opacity: 0.85;
+  }
+}
+
+/* ---------- Nieve suave en la portada ---------- */
+.af-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.af-snow::before,
+.af-snow::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: -220px;
+  opacity: 0.6;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='%237FB2C9' stroke-width='1.3' stroke-linecap='round'%3E%3Cg transform='translate(24 30) scale(0.9)' opacity='0.9'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-1.6-4.6L0-3.2L1.6-4.6M-1.6 4.6L0 3.2L1.6 4.6'/%3E%3C/g%3E%3Cg transform='translate(118 74) scale(0.6)' opacity='0.7'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-1.6-4.6L0-3.2L1.6-4.6M-1.6 4.6L0 3.2L1.6 4.6'/%3E%3C/g%3E%3Cg transform='translate(186 150) scale(1)' opacity='0.85'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-1.6-4.6L0-3.2L1.6-4.6M-1.6 4.6L0 3.2L1.6 4.6'/%3E%3C/g%3E%3Cg transform='translate(64 176) scale(0.5)' opacity='0.6'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-1.6-4.6L0-3.2L1.6-4.6M-1.6 4.6L0 3.2L1.6 4.6'/%3E%3C/g%3E%3Cg transform='translate(160 18) scale(0.45)' opacity='0.55'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-1.6-4.6L0-3.2L1.6-4.6M-1.6 4.6L0 3.2L1.6 4.6'/%3E%3C/g%3E%3Cg transform='translate(94 128) scale(0.75)' opacity='0.8'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-1.6-4.6L0-3.2L1.6-4.6M-1.6 4.6L0 3.2L1.6 4.6'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")
+    repeat 0 0 / 220px 220px;
+  will-change: transform;
+}
+.af-snow::after {
+  top: -340px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='340' viewBox='0 0 340 340'%3E%3Cg fill='none' stroke='%239CC3D5' stroke-width='1.3' stroke-linecap='round'%3E%3Cg transform='translate(60 80) scale(1.4)' opacity='0.5'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-1.6-4.6L0-3.2L1.6-4.6M-1.6 4.6L0 3.2L1.6 4.6'/%3E%3C/g%3E%3Cg transform='translate(250 40) scale(1.1)' opacity='0.45'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-1.6-4.6L0-3.2L1.6-4.6M-1.6 4.6L0 3.2L1.6 4.6'/%3E%3C/g%3E%3Cg transform='translate(180 220) scale(1.6)' opacity='0.4'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-1.6-4.6L0-3.2L1.6-4.6M-1.6 4.6L0 3.2L1.6 4.6'/%3E%3C/g%3E%3Cg transform='translate(300 290) scale(1)' opacity='0.45'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-1.6-4.6L0-3.2L1.6-4.6M-1.6 4.6L0 3.2L1.6 4.6'/%3E%3C/g%3E%3Cg transform='translate(40 300) scale(1.2)' opacity='0.4'%3E%3Cpath d='M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3M-1.6-4.6L0-3.2L1.6-4.6M-1.6 4.6L0 3.2L1.6 4.6'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 340px 340px;
+  opacity: 0.45;
+}
+/* Que la nieve no tape el texto: se desvanece hacia la columna del titular. */
+.af-snow {
+  -webkit-mask-image: linear-gradient(
+    100deg,
+    transparent 0%,
+    transparent 25%,
+    rgb(0 0 0 / 0.25) 45%,
+    #000 65%
+  );
+  mask-image: linear-gradient(
+    100deg,
+    transparent 0%,
+    transparent 25%,
+    rgb(0 0 0 / 0.25) 45%,
+    #000 65%
+  );
+}
+@media (max-width: 1023px) {
+  .af-snow {
+    -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.5), transparent 70%);
+    mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.5), transparent 70%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .af-snow::before {
+    animation: af-snow-a 26s linear infinite;
+  }
+  .af-snow::after {
+    animation: af-snow-b 44s linear infinite;
+  }
+}
+@keyframes af-snow-a {
+  to {
+    transform: translate3d(0, 220px, 0);
+  }
+}
+@keyframes af-snow-b {
+  to {
+    transform: translate3d(-40px, 340px, 0);
+  }
+}
+
+/* ---------- Gorro sobre el logo ---------- */
+.af-hat {
+  position: relative;
+  display: inline-flex;
+}
+.af-hat__svg {
+  position: absolute;
+  top: -13px;
+  left: -11px;
+  width: 30px;
+  height: auto;
+  rotate: -22deg;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(20 32 46 / 0.25));
+}
+
+/* ---------- Franja de temporada ---------- */
+.af-season-banner {
+  position: relative;
+  background:
+    radial-gradient(1.2px 1.2px at 12% 30%, rgb(255 255 255 / 0.35) 50%, transparent 51%),
+    radial-gradient(1px 1px at 38% 70%, rgb(255 255 255 / 0.3) 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 66% 25%, rgb(242 198 109 / 0.45) 50%, transparent 51%),
+    radial-gradient(1px 1px at 88% 65%, rgb(255 255 255 / 0.3) 50%, transparent 51%),
+    linear-gradient(90deg, #0f3527, #144a36 50%, #0f3527);
+  color: #fff8ef;
+  border-bottom: 2px solid #c9962b;
+}
+.af-season-banner__row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  max-width: var(--af-container, 80rem);
+  min-height: 2.75rem;
+  margin: 0 auto;
+  padding: 0.375rem 0.75rem 0.375rem 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+@media (min-width: 640px) {
+  .af-season-banner__row {
+    padding-left: 2rem;
+    justify-content: center;
+  }
+}
+.af-season-banner__icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  color: #f2c66d;
+}
+.af-season-banner__text {
+  margin: 0;
+  min-width: 0;
+}
+.af-season-banner__text strong {
+  font-weight: 700;
+}
+.af-season-banner__more {
+  color: #e9dfcf;
+}
+@media (max-width: 639px) {
+  .af-season-banner__more {
+    display: none;
+  }
+}
+.af-season-banner__link {
+  flex: none;
+  color: #f2c66d;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.af-season-banner__link:hover {
+  color: #ffdf9a;
+}
+.af-season-banner__link:focus-visible,
+.af-season-banner__close:focus-visible {
+  outline: 2px solid #f2c66d;
+  outline-offset: 2px;
+}
+.af-season-banner__close {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-left: auto;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #e9dfcf;
+  cursor: pointer;
+}
+@media (min-width: 640px) {
+  .af-season-banner__close {
+    margin-left: 0.5rem;
+  }
+}
+.af-season-banner__close:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+.af-season-banner__close svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ---------- Buenos deseos en el pie ---------- */
+.af-season-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.af-season-note__icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+}
+
+@media (forced-colors: active) {
+  .af-garland,
+  .af-snow,
+  .af-hat__svg {
+    display: none;
+  }
+}
+@media print {
+  .af-garland,
+  .af-snow,
+  .af-hat__svg,
+  .af-season-banner {
+    display: none;
+  }
+}

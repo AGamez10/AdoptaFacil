@@ -36,11 +36,13 @@ import {
   PhysicalSalesTab,
 } from '../components/physical-sales';
 import {
+  carrierName,
   colombiaToday,
   formatColombiaDateTime,
   formatCop,
   LOT_STATUS_LABEL,
   ORDER_STATUS_LABEL,
+  SHIPMENT_STATUS_LABEL,
 } from '../model/coffee-format';
 
 function ProductQr({ product }: { product: CoffeeProductView }) {
@@ -409,6 +411,15 @@ function ProductsTab({
           (MERCADOPAGO_PLATFORM_ACCESS_TOKEN). La página del QR se ve, pero no se puede comprar.
         </p>
       )}
+      {dashboard.shipping && (
+        <p
+          className={`rounded-xl p-3 text-sm ${dashboard.shipping.skydropxEnabled ? 'bg-[var(--af-cream)]' : 'bg-[var(--af-sun-soft)]'} text-[var(--af-ink)]`}
+        >
+          {dashboard.shipping.skydropxEnabled
+            ? `Envíos con Skydropx conectados: el comprador cotiza según su ciudad${dashboard.shipping.autoLabel ? ' y la guía se genera sola al confirmarse el pago' : '; generas la guía desde Pedidos'}.`
+            : 'Envíos con Skydropx apagados: se cobra el envío fijo de cada lote. Para activarlos, configura las variables SKYDROPX_* (docs/envios/skydropx.md).'}
+        </p>
+      )}
       {dashboard.products.map((product) => (
         <Card key={product.id}>
           <CardHeader>
@@ -516,7 +527,7 @@ const ORDER_FILTERS: Array<{ value: CoffeeOrderStatus | ''; label: string }> = [
   { value: '', label: 'Todos' },
 ];
 
-function OrdersTab({ api }: { api: CoffeeAdminApi }) {
+function OrdersTab({ api, shippingEnabled }: { api: CoffeeAdminApi; shippingEnabled: boolean }) {
   const [filter, setFilter] = useState<CoffeeOrderStatus | ''>('paid');
   const [orders, setOrders] = useState<CoffeeOrderView[] | null>(null);
   const load = useCallback(async () => {
@@ -570,15 +581,96 @@ function OrdersTab({ api }: { api: CoffeeAdminApi }) {
               {o.reference} · {formatColombiaDateTime(o.createdAt)}
               {o.receiptSentAt ? ' · comprobante enviado' : ''}
             </p>
-            {o.status === 'paid' && !o.shippedAt && (
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() => run(() => api.markShipped(o.id), 'Pedido marcado como enviado')}
+            {o.status === 'paid' && o.shipment && (o.shipment.status || o.shipment.carrier) && (
+              <div
+                className="space-y-1 rounded-lg bg-[var(--af-cream)] p-3"
+                data-testid="coffee-order-shipment"
               >
-                Marcar enviado
-              </Button>
+                <p className="flex flex-wrap items-center gap-2">
+                  <strong>Envío:</strong> {carrierName(o.shipment.carrier)}
+                  {o.shipment.service ? ` · ${o.shipment.service}` : ''}
+                  {o.shipment.status && (
+                    <Badge
+                      variant={
+                        o.shipment.status === 'label_failed' || o.shipment.status === 'exception'
+                          ? 'destructive'
+                          : 'outline'
+                      }
+                    >
+                      {SHIPMENT_STATUS_LABEL[o.shipment.status]}
+                    </Badge>
+                  )}
+                </p>
+                {o.shipment.trackingNumber && (
+                  <p>
+                    Guía <span className="font-mono font-bold">{o.shipment.trackingNumber}</span>
+                    {o.shipment.trackingUrl && (
+                      <>
+                        {' · '}
+                        <a
+                          className="font-bold underline"
+                          href={o.shipment.trackingUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          rastreo
+                        </a>
+                      </>
+                    )}
+                    {o.shipment.labelUrl && (
+                      <>
+                        {' · '}
+                        <a
+                          className="font-bold underline"
+                          href={o.shipment.labelUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          imprimir guía (PDF)
+                        </a>
+                      </>
+                    )}
+                  </p>
+                )}
+                {o.shipment.error && <p className="text-destructive">{o.shipment.error}</p>}
+              </div>
             )}
+            <div className="flex flex-wrap gap-2">
+              {o.status === 'paid' &&
+                shippingEnabled &&
+                (!o.shipment?.status || o.shipment.status === 'label_failed') && (
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => run(() => api.createLabel(o.id), 'Guía generada en Skydropx')}
+                  >
+                    Generar guía Skydropx
+                  </Button>
+                )}
+              {o.status === 'paid' &&
+                shippingEnabled &&
+                o.shipment?.status &&
+                !['label_failed', 'delivered', 'cancelled'].includes(o.shipment.status) && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => run(() => api.refreshTracking(o.id), 'Rastreo actualizado')}
+                  >
+                    Actualizar rastreo
+                  </Button>
+                )}
+              {o.status === 'paid' && !o.shippedAt && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => run(() => api.markShipped(o.id), 'Pedido marcado como enviado')}
+                >
+                  Marcar enviado
+                </Button>
+              )}
+            </div>
           </li>
         ))}
       </ul>
@@ -769,7 +861,7 @@ export function PlatformCoffeePage() {
             <ProductsTab dashboard={dashboard} campaigns={campaigns} api={api} reload={reload} />
           </TabsContent>
           <TabsContent value="pedidos">
-            <OrdersTab api={api} />
+            <OrdersTab api={api} shippingEnabled={dashboard.shipping?.skydropxEnabled === true} />
           </TabsContent>
           <TabsContent value="ventas-fisicas">
             <PhysicalSalesTab api={api} reload={reload} />

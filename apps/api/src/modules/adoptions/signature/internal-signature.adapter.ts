@@ -18,9 +18,9 @@ import type {
  * que amarra firmante + contrato + huella del documento + instante.
  *
  * Ley 527 de 1999 (art. 7) y Decreto 2364 de 2012 admiten la firma electrónica
- * simple si es confiable y apropiada; que lo sea para un contrato de adopción
- * es POR CONFIRMAR CON ABOGADO (el texto del contrato sigue marcado como
- * borrador sujeto a revisión). No se presenta como firma digital certificada.
+ * simple si es confiable y apropiada. El texto del contrato y los Términos
+ * (sección 14, firma electrónica) están aprobados desde la versión 2026-12-10.
+ * No se presenta como firma digital certificada.
  */
 @Injectable()
 export class InternalSignatureAdapter implements SignaturePort {

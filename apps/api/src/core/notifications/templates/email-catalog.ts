@@ -1204,6 +1204,79 @@ export const EMAIL_CATALOG: readonly EmailEventDefinition[] = [
     },
   },
   {
+    event: 'coffee.shipment_on_the_way',
+    label: 'Café: tu pedido ya tiene guía',
+    description:
+      'Se envía cuando se genera la guía de envío (Skydropx) de una compra de café pagada.',
+    audience: 'La persona que compró',
+    category: 'transactional',
+    theme: 'donation',
+    required: false,
+    variables: [
+      v('producto', 'Presentación', 'Café San Pedro 250 g'),
+      v('cantidad', 'Bolsas', '2', 'number'),
+      v('paqueteria', 'Paquetería', 'Interrapidísimo'),
+      v('guia', 'Número de guía', '240012345678'),
+      v('dias', 'Días estimados de entrega', '2 a 4 días hábiles'),
+      v('referencia', 'Referencia del pedido', 'cafe-abcdefghjkmnpqrstuvwxyz2'),
+      v(
+        'enlace',
+        'Enlace para seguir el envío',
+        'https://adoptafacil.org/cafe/pedido/cafe-abcdefghjkmnpqrstuvwxyz2',
+        'url',
+      ),
+    ],
+    ctaUrlVariable: 'enlace',
+    defaults: {
+      subject: 'Tu café ya tiene guía de envío 📦',
+      preheader: 'Guía {{guia}} con {{paqueteria}}. Síguela en tiempo real.',
+      heading: '¡Tu café está listo para salir!',
+      body:
+        'Hola,\n\nYa empacamos **{{cantidad}} × {{producto}}** y generamos tu guía de envío.\n\n' +
+        '- Paquetería: **{{paqueteria}}**\n' +
+        '- Número de guía: **{{guia}}**\n' +
+        '- Entrega estimada: {{dias}}\n\n' +
+        'Puedes seguir cada movimiento de tu paquete desde el enlace de abajo. ' +
+        'Te escribiremos de nuevo cuando llegue.\n\nReferencia: {{referencia}}',
+      ctaLabel: 'Seguir mi envío',
+      footerNote: 'Gracias por apoyar a los animales con cada taza ☕',
+    },
+  },
+  {
+    event: 'coffee.shipment_delivered',
+    label: 'Café: pedido entregado',
+    description: 'Se envía cuando la paquetería reporta entregado un pedido de café.',
+    audience: 'La persona que compró',
+    category: 'transactional',
+    theme: 'donation',
+    required: false,
+    variables: [
+      v('producto', 'Presentación', 'Café San Pedro 250 g'),
+      v('campana', 'Campaña que eligió', 'Cirugía de Luna'),
+      v('aporte', 'Aporte de AdoptaFácil a la campaña', '4400', 'money'),
+      v('referencia', 'Referencia del pedido', 'cafe-abcdefghjkmnpqrstuvwxyz2'),
+      v(
+        'enlace',
+        'Enlace al pedido',
+        'https://adoptafacil.org/cafe/pedido/cafe-abcdefghjkmnpqrstuvwxyz2',
+        'url',
+      ),
+    ],
+    ctaUrlVariable: 'enlace',
+    defaults: {
+      subject: 'Tu café llegó ☕🐾',
+      preheader: 'Disfrútalo: tu compra aporta {{aporte}} a {{campana}}.',
+      heading: '¡Tu café llegó!',
+      body:
+        'Hola,\n\nLa paquetería nos confirma que tu **{{producto}}** fue entregado. ' +
+        'Esperamos que lo disfrutes.\n\n' +
+        'Recuerda que con esta compra **AdoptaFácil aporta {{aporte}}** a la campaña ' +
+        '**{{campana}}**. Puedes ver cómo avanza desde AdoptaFácil.\n\nReferencia: {{referencia}}',
+      ctaLabel: 'Ver mi pedido',
+      footerNote: 'Si algo llegó mal, responde a este correo y lo resolvemos.',
+    },
+  },
+  {
     event: 'sponsorship.payment_received',
     label: 'Pago de apadrinamiento recibido',
     description:

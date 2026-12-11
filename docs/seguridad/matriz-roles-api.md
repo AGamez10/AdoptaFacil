@@ -11,7 +11,7 @@ Es la primera barrera (el rol). Las reglas que dependen de datos (firmante desig
 prueban las suites de integración. El resumen en palabras está en
 `docs/seguridad/roles-y-organizaciones.md`, sección 9.
 
-Rutas: 495. Con `@Roles`: 311. Autenticadas sin `@Roles` (cada una revisada): 98. Públicas: 86.
+Rutas: 499. Con `@Roles`: 313. Autenticadas sin `@Roles` (cada una revisada): 98. Públicas: 88.
 
 | Ruta | Prop. | Admin | Oper. | Vet. | Vol. | Temp. | Audit. | P.Admin | P.Super | Otro acceso |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | --- |
@@ -101,6 +101,7 @@ Rutas: 495. Con `@Roles`: 311. Autenticadas sin `@Roles` (cada una revisada): 98
 | `POST /clinical-reminders/:id/acknowledge` | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `POST /clinical-reminders/:id/dismiss` | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `POST /coffee/webhooks/mercadopago` |  |  |  |  |  |  |  |  |  | pública |
+| `POST /coffee/webhooks/skydropx/:token` |  |  |  |  |  |  |  |  |  | pública |
 | `POST /community/benefits/:id/pass` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
 | `GET /community/benefits/mine` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
 | `POST /community/business/activate` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
@@ -297,7 +298,9 @@ Rutas: 495. Con `@Roles`: 311. Autenticadas sin `@Roles` (cada una revisada): 98
 | `POST /platform/coffee/lots/:id/physical-sales` |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `POST /platform/coffee/lots/:id/resume` |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `GET /platform/coffee/orders` |  |  |  |  |  |  |  | ✓ | ✓ |  |
+| `POST /platform/coffee/orders/:id/label` |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `POST /platform/coffee/orders/:id/shipped` |  |  |  |  |  |  |  | ✓ | ✓ |  |
+| `POST /platform/coffee/orders/:id/tracking/refresh` |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `GET /platform/coffee/physical-sales` |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `POST /platform/coffee/physical-sales/:id/reverse` |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `POST /platform/coffee/products` |  |  |  |  |  |  |  | ✓ | ✓ |  |
@@ -367,6 +370,7 @@ Rutas: 495. Con `@Roles`: 311. Autenticadas sin `@Roles` (cada una revisada): 98
 | `GET /public/coffee` |  |  |  |  |  |  |  |  |  | pública |
 | `GET /public/coffee/:code` |  |  |  |  |  |  |  |  |  | pública |
 | `POST /public/coffee/:code/checkout` |  |  |  |  |  |  |  |  |  | pública |
+| `POST /public/coffee/:code/shipping-quote` |  |  |  |  |  |  |  |  |  | pública |
 | `GET /public/coffee/campaigns` |  |  |  |  |  |  |  |  |  | pública |
 | `GET /public/coffee/orders/:reference` |  |  |  |  |  |  |  |  |  | pública |
 | `GET /public/community/benefits` |  |  |  |  |  |  |  |  |  | pública |

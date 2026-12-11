@@ -5,6 +5,7 @@ import { Button, EmptyState, Skeleton } from '@adoptafacil/ui';
 import { useDocumentTitle } from '../../../lib/use-document-title';
 import { PublicFooter, PublicNavbar } from '../../../shell/layout';
 import { fetchCoffeeOrder } from '../api/coffee-api';
+import { ShipmentTracker } from '../components/shipment-tracker';
 import { formatCop } from '../model/coffee-format';
 
 type LoadState =
@@ -102,8 +103,17 @@ export function CoffeeOrderPage() {
               <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
                 {HEADLINE[state.order.status].title}
               </h1>
-              <p className="text-muted-foreground">{HEADLINE[state.order.status].text}</p>
+              <p className="text-muted-foreground">
+                {state.order.status === 'paid' && state.order.shipping?.status === 'delivered'
+                  ? '¡Tu café llegó! Gracias por apoyar a los animales con cada taza.'
+                  : state.order.status === 'paid' && state.order.shipping?.trackingNumber
+                    ? 'Tu café ya va en camino. Aquí puedes seguir cada movimiento.'
+                    : HEADLINE[state.order.status].text}
+              </p>
             </header>
+            {state.order.status === 'paid' && state.order.shipping && (
+              <ShipmentTracker shipping={state.order.shipping} />
+            )}
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-4">
                 <dt>Café</dt>
@@ -111,6 +121,12 @@ export function CoffeeOrderPage() {
                   {state.order.quantity} × {state.order.productName} (lote {state.order.lotCode})
                 </dd>
               </div>
+              {typeof state.order.shippingFeeCop === 'number' && state.order.shippingFeeCop > 0 && (
+                <div className="flex justify-between gap-4">
+                  <dt>Envío</dt>
+                  <dd className="font-medium">{formatCop(state.order.shippingFeeCop)}</dd>
+                </div>
+              )}
               <div className="flex justify-between gap-4">
                 <dt>Total</dt>
                 <dd className="font-medium">{formatCop(state.order.totalCop)}</dd>

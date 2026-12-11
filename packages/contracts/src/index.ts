@@ -30,6 +30,7 @@ export * from './community-business';
 export * from './reputation';
 export * from './ledger';
 export * from './portals';
+export * from './season';
 export * from './dashboards';
 export * from './reports';
 export * from './features';

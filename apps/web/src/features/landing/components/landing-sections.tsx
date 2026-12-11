@@ -55,6 +55,7 @@ import {
   IconShield,
   IconSignature,
 } from './landing-icons';
+import { SeasonSnow } from '../../../shell/season';
 import styles from './landing.module.scss';
 
 /** Ancla vieja del catálogo: `/#adoptar` ahora redirige a /adoptar. */
@@ -325,6 +326,8 @@ export function LandingHero({ snapshot }: { snapshot: CatalogSnapshot }) {
   const { total, animals, cities } = snapshot;
   return (
     <section className={styles.hero} aria-labelledby="landing-hero-title">
+      {/* Temporada (Navidad): nieve suave detrás del contenido. */}
+      <SeasonSnow />
       <div className={cn(styles.container, styles.hero__grid)}>
         <div className={styles.hero__copy}>
           <p className={styles.hero__eyebrow}>

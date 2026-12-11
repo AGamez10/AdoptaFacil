@@ -73,6 +73,9 @@ export const envSchema = z.object({
   // Defaults to the Vite dev server so local dev works without extra config; set
   // it to the real public origin in production.
   WEB_BASE_URL: z.string().url().default('http://localhost:5173'),
+  // Decoración de temporada de los correos (Navidad del 20 nov al 7 ene, hora
+  // Colombia). `auto` = por fecha; `off` = nunca; `navidad` = siempre (revisión).
+  SEASONAL_THEME: z.enum(['auto', 'off', 'navidad']).default('auto'),
   // T-109 (notifications): which NotificationPort adapter to bind. `log` = stub
   // that only logs (default; tests/dev never send). `smtp` = real email via
   // SMTP. Swap happens in NotificationModule, no consumer changes. When `smtp`,
@@ -216,6 +219,44 @@ export const envSchema = z.object({
   // Café de AdoptaFácil: dominios que el equipo puede imprimir en el QR de una
   // presentación (separados por coma). El dominio queda fijo al crearla.
   COFFEE_QR_DOMAINS: z.string().default('adoptafacil.org'),
+  // Envíos del café con Skydropx PRO (docs/envios/skydropx.md). Sin
+  // CLIENT_ID/SECRET el café sigue cobrando el envío fijo del lote. Credenciales
+  // en Skydropx → Conexiones → API. Nunca se registran en logs.
+  SKYDROPX_BASE_URL: z.string().url().default('https://pro.skydropx.com'),
+  SKYDROPX_CLIENT_ID: z.string().min(1).optional(),
+  SKYDROPX_CLIENT_SECRET: z.string().min(1).optional(),
+  // Token largo y aleatorio que va en la URL del webhook registrado en Skydropx
+  // (`/coffee/webhooks/skydropx/<token>`). Sin él, el webhook responde 404.
+  SKYDROPX_WEBHOOK_TOKEN: z.string().min(24).optional(),
+  // Comprar la guía sola apenas se confirma el pago. "false" = el equipo la
+  // genera con un botón en el panel.
+  SKYDROPX_AUTO_LABEL: z
+    .union([z.string(), z.boolean()])
+    .optional()
+    .transform((value) => !(value === false || value === 'false')),
+  // Página de rastreo con la marca de AdoptaFácil (Skydropx → Página de
+  // rastreo → Compartir URL). `{tracking}` se reemplaza por el número de guía.
+  SKYDROPX_TRACKING_URL: z.string().url().optional(),
+  // Origen de los envíos (bodega del café).
+  SKYDROPX_ORIGIN_NAME: z.string().min(1).default('AdoptaFácil'),
+  SKYDROPX_ORIGIN_COMPANY: z.string().min(1).default('AdoptaFácil'),
+  SKYDROPX_ORIGIN_PHONE: z.string().min(7).optional(),
+  SKYDROPX_ORIGIN_EMAIL: z.string().email().optional(),
+  SKYDROPX_ORIGIN_STREET: z.string().min(3).optional(),
+  SKYDROPX_ORIGIN_NEIGHBORHOOD: z.string().min(1).optional(),
+  SKYDROPX_ORIGIN_CITY: z.string().min(2).optional(),
+  SKYDROPX_ORIGIN_DEPARTMENT: z.string().min(2).optional(),
+  SKYDROPX_ORIGIN_POSTAL_CODE: z
+    .string()
+    .regex(/^[0-9]{6}$/)
+    .optional(),
+  // Caja del café: medidas (cm, "largoxanchoxalto" para hasta 2 bolsas; crece
+  // en alto con más bolsas) y peso extra del empaque (g).
+  SKYDROPX_PARCEL_CM: z
+    .string()
+    .regex(/^\d{1,3}x\d{1,3}x\d{1,3}$/)
+    .default('25x18x10'),
+  SKYDROPX_PACKAGING_GRAMS: z.coerce.number().int().min(0).max(5000).default(150),
   // Optional statement descriptor shown on the donor's card statement.
   MERCADOPAGO_STATEMENT_DESCRIPTOR: z.string().min(1).max(22).optional(),
   // Token renewal: scan interval (default daily) and how many days before
