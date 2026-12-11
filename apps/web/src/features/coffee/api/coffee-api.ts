@@ -9,6 +9,8 @@ import {
   type CoffeeOrderStatus,
   type CoffeeOrderView,
   type CoffeePhysicalSaleView,
+  type CoffeeShippingQuote,
+  type CoffeeShippingQuoteInput,
   type CreateCoffeeDeliveryInput,
   type CreateCoffeePhysicalSaleInput,
   type CreateCoffeeLotInput,
@@ -87,6 +89,22 @@ export async function startCoffeeCheckout(
   return readJson<CoffeeCheckoutResult>(response);
 }
 
+/** `POST /public/coffee/:code/shipping-quote` — tarifas en vivo (Skydropx). */
+export async function quoteCoffeeShipping(
+  code: string,
+  input: CoffeeShippingQuoteInput,
+): Promise<CoffeeShippingQuote> {
+  const response = await fetch(
+    `${API_BASE}/public/coffee/${encodeURIComponent(code)}/shipping-quote`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    },
+  );
+  return readJson<CoffeeShippingQuote>(response);
+}
+
 export async function fetchCoffeeOrder(reference: string): Promise<PublicCoffeeOrderStatus | null> {
   if (!COFFEE_ORDER_REFERENCE_PATTERN.test(reference)) return null;
   const response = await fetch(`${API_BASE}/public/coffee/orders/${encodeURIComponent(reference)}`);
@@ -113,6 +131,9 @@ export function coffeeAdminApi(client: ApiClient) {
         `/platform/coffee/orders${status ? `?status=${status}` : ''}`,
       ),
     markShipped: (orderId: string) => post(`/platform/coffee/orders/${orderId}/shipped`),
+    createLabel: (orderId: string) => post(`/platform/coffee/orders/${orderId}/label`),
+    refreshTracking: (orderId: string) =>
+      post(`/platform/coffee/orders/${orderId}/tracking/refresh`),
     deliveries: () => client.request<CoffeeDeliveryView[]>('/platform/coffee/deliveries'),
     createDelivery: (input: CreateCoffeeDeliveryInput) =>
       post('/platform/coffee/deliveries', input),

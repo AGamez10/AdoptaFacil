@@ -18,6 +18,7 @@ import {
   type CoffeeLotStatus,
   type CoffeeLotView,
   type CoffeeOrderStatus,
+  type CoffeeShipmentStatus,
   type CoffeeOrderView,
   type CoffeeProductView,
   type CreateCoffeeDeliveryInput,
@@ -30,6 +31,7 @@ import { AuditService } from '../../core/audit/audit.service';
 import type { RequestUser } from '../../core/auth/auth.types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CoffeeCheckoutClient } from './coffee-checkout.client';
+import { CoffeeShippingService } from './coffee-shipping.service';
 import { coffeeCampaignOption, lockCoffeeLot } from './coffee-lot-approvals';
 
 type Tx = Prisma.TransactionClient;
@@ -83,6 +85,7 @@ export class CoffeeAdminService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly checkout: CoffeeCheckoutClient,
+    private readonly shipping: CoffeeShippingService,
     config: ConfigService<Env, true>,
   ) {
     const domains = parseQrDomains(config.get('COFFEE_QR_DOMAINS', { infer: true }) as string);
@@ -212,6 +215,7 @@ export class CoffeeAdminService {
         campaigns: [...balances.values()].sort((a, b) => b.pendingCop - a.pendingCop),
         qrDomains: this.qrDomains,
         checkoutEnabled: this.checkout.isConfigured(),
+        shipping: this.shipping.settings(),
       };
     });
   }
@@ -452,11 +456,24 @@ export class CoffeeAdminService {
           address: o.shippingAddress,
           city: o.shippingCity,
           department: o.shippingDepartment,
+          ...(o.shippingPostalCode ? { postalCode: o.shippingPostalCode } : {}),
         },
         createdAt: o.createdAt.toISOString(),
         paidAt: o.paidAt?.toISOString() ?? null,
         shippedAt: o.shippedAt?.toISOString() ?? null,
         receiptSentAt: o.receiptSentAt?.toISOString() ?? null,
+        shipment: {
+          carrier: o.trackingCarrier ?? o.shippingCarrier,
+          service: o.shippingService,
+          estimatedDays: o.shippingDays,
+          status: o.shipmentStatus as CoffeeShipmentStatus | null,
+          trackingNumber: o.trackingNumber,
+          trackingUrl: this.shipping.trackingUrl(o.trackingNumber),
+          labelUrl: o.labelUrl,
+          error: o.shipmentError,
+          deliveredAt: o.deliveredAt?.toISOString() ?? null,
+          syncedAt: o.shipmentSyncedAt?.toISOString() ?? null,
+        },
       }));
     });
   }

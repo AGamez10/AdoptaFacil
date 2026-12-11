@@ -118,6 +118,9 @@ export interface PublicCoffeeOffer {
   /** Si se puede pagar en línea ahora (cuenta de Mercado Pago de AdoptaFácil
    *  configurada). Ausente en respuestas viejas = sí. */
   onlineCheckout?: boolean;
+  /** Si el envío se cotiza en vivo con la paquetería (Skydropx) según la
+   *  ciudad del comprador. Ausente o `false` = se cobra `lot.shippingFeeCop`. */
+  shippingQuotes?: boolean;
   /** Totales públicos del programa de café (todas las presentaciones del equipo). */
   impact: {
     unitsSold: number;
@@ -159,6 +162,8 @@ export interface CoffeeBuyerInput {
   address: string;
   city: string;
   department: string;
+  /** Código postal de 6 dígitos (opcional; mejora la cotización del envío). */
+  postalCode?: string;
 }
 
 /** `POST /public/coffee/:code/checkout`. */
@@ -167,6 +172,9 @@ export interface CoffeeCheckoutInput {
   quantity: number;
   campaignId: string;
   buyer: CoffeeBuyerInput;
+  /** Tarifa de envío elegida (`CoffeeShippingOption.quoteToken`). Obligatoria
+   *  cuando la oferta tiene `shippingQuotes: true`. */
+  shippingQuoteToken?: string;
   /** Autorización de tratamiento de datos (Ley 1581): debe ser `true`. */
   acceptPrivacy: true;
 }
@@ -180,6 +188,117 @@ export interface CoffeeCheckoutResult {
   totalCop: number;
 }
 
+// ---------------------------------------------------------------------------
+// Envíos (Skydropx)
+// ---------------------------------------------------------------------------
+
+/** Departamentos de Colombia (y Bogotá D.C.) para la dirección de envío. */
+export const COLOMBIA_DEPARTMENTS = [
+  'Amazonas',
+  'Antioquia',
+  'Arauca',
+  'Atlántico',
+  'Bogotá D.C.',
+  'Bolívar',
+  'Boyacá',
+  'Caldas',
+  'Caquetá',
+  'Casanare',
+  'Cauca',
+  'Cesar',
+  'Chocó',
+  'Córdoba',
+  'Cundinamarca',
+  'Guainía',
+  'Guaviare',
+  'Huila',
+  'La Guajira',
+  'Magdalena',
+  'Meta',
+  'Nariño',
+  'Norte de Santander',
+  'Putumayo',
+  'Quindío',
+  'Risaralda',
+  'San Andrés y Providencia',
+  'Santander',
+  'Sucre',
+  'Tolima',
+  'Valle del Cauca',
+  'Vaupés',
+  'Vichada',
+] as const;
+
+/** Código postal colombiano (6 dígitos, 4-72). */
+export const COLOMBIA_POSTAL_CODE_PATTERN = /^[0-9]{6}$/;
+
+/** `POST /public/coffee/:code/shipping-quote`. */
+export interface CoffeeShippingQuoteInput {
+  lotId: string;
+  quantity: number;
+  city: string;
+  department: string;
+  postalCode?: string;
+}
+
+/** Una opción de envío cotizada en vivo. */
+export interface CoffeeShippingOption {
+  /** Prueba firmada de la tarifa: va tal cual en el checkout. */
+  quoteToken: string;
+  carrier: string;
+  service: string;
+  /** Días hábiles estimados de entrega (si la paquetería los da). */
+  estimatedDays: number | null;
+  priceCop: number;
+  /** La más barata y la más rápida, para resaltarlas. */
+  cheapest: boolean;
+  fastest: boolean;
+}
+
+export interface CoffeeShippingQuote {
+  options: CoffeeShippingOption[];
+  /** ISO-8601 UTC: hasta cuándo vale la cotización. */
+  expiresAt: string;
+}
+
+export const COFFEE_SHIPMENT_STATUSES = [
+  'label_pending',
+  'label_failed',
+  'label_created',
+  'picked_up',
+  'in_transit',
+  'last_mile',
+  'delivery_attempt',
+  'delivered',
+  'exception',
+  'cancelled',
+] as const;
+export type CoffeeShipmentStatus = (typeof COFFEE_SHIPMENT_STATUSES)[number];
+
+/** Un movimiento del paquete, tal como lo reporta la paquetería. */
+export interface CoffeeShipmentEvent {
+  /** ISO-8601 UTC. */
+  at: string;
+  description: string;
+  location: string | null;
+}
+
+/** El envío de un pedido pagado, visible para el comprador. */
+export interface PublicCoffeeShipping {
+  carrier: string | null;
+  service: string | null;
+  estimatedDays: number | null;
+  /** `null`: aún sin guía. `label_failed` nunca se muestra al comprador. */
+  status: CoffeeShipmentStatus | null;
+  trackingNumber: string | null;
+  /** Página de rastreo con la marca de AdoptaFácil (Skydropx), si hay guía. */
+  trackingUrl?: string | null;
+  events: CoffeeShipmentEvent[];
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  syncedAt: string | null;
+}
+
 /** `GET /public/coffee/orders/:reference` — estado sin datos personales. */
 export interface PublicCoffeeOrderStatus {
   reference: string;
@@ -191,6 +310,10 @@ export interface PublicCoffeeOrderStatus {
   campaignTitle: string;
   organizationName: string;
   contributionTotalCop: number;
+  /** Ausentes en respuestas viejas. */
+  shippingFeeCop?: number;
+  /** Solo en pedidos pagados. */
+  shipping?: PublicCoffeeShipping | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -256,6 +379,8 @@ export interface CoffeeDashboard {
   /** Dominios permitidos para imprimir el QR. */
   qrDomains: string[];
   checkoutEnabled: boolean;
+  /** Envíos con Skydropx (ausente en respuestas viejas = apagado). */
+  shipping?: CoffeeShippingSettings;
 }
 
 export interface CoffeeOrderView {
@@ -276,6 +401,26 @@ export interface CoffeeOrderView {
   paidAt: string | null;
   shippedAt: string | null;
   receiptSentAt: string | null;
+  /** Envío con Skydropx (ausente en respuestas viejas). */
+  shipment?: {
+    carrier: string | null;
+    service: string | null;
+    estimatedDays: number | null;
+    status: CoffeeShipmentStatus | null;
+    trackingNumber: string | null;
+    trackingUrl: string | null;
+    /** PDF de la guía para imprimir. */
+    labelUrl: string | null;
+    error: string | null;
+    deliveredAt: string | null;
+    syncedAt: string | null;
+  };
+}
+
+/** `GET /platform/coffee` incluye si Skydropx está conectado. */
+export interface CoffeeShippingSettings {
+  skydropxEnabled: boolean;
+  autoLabel: boolean;
 }
 
 export interface CreateCoffeeProductInput {

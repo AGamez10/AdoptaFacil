@@ -1,0 +1,156 @@
+/* =========================================================================
+   AdoptaFácil · Página de rastreo de Skydropx
+   Pegar completo en Skydropx → Página de rastreo → CSS (reemplaza el base).
+   Colores y tipografía de la marca (packages/ui/src/styles/tokens.scss).
+   El bloque "TEMPORADA NAVIDEÑA" del final se puede borrar en enero.
+   ========================================================================= */
+
+/* Fondo general: crema cálida de AdoptaFácil */
+[data-tracking-page] {
+  background-color: #fff8ef;
+  color: #14202e;
+  font-family:
+    'Bricolage Grotesque',
+    'Plus Jakarta Sans',
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Encabezado: teal profundo de la marca con un brillo suave */
+[data-tracking-header] {
+  padding: 14px 24px;
+  border-radius: 20px 20px 0 0;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0b3d37 0%, #0d6c5f 60%, #25baa6 100%);
+  box-shadow: 0 12px 32px -12px rgb(20 32 46 / 0.35);
+}
+
+[data-tracking-header] h1 {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+/* Logo */
+[data-tracking-logo-container] {
+  height: 7rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-tracking-logo-container] img {
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* Tarjetas y bloques de contenido */
+[data-tracking-page] section,
+[data-tracking-page] article,
+[data-tracking-page] [class*='card'] {
+  border-radius: 20px;
+  border-color: #eadfce;
+}
+
+/* Buscador de guía */
+[data-tracking-page] input {
+  border: 2px solid #eadfce;
+  border-radius: 999px;
+  padding-left: 18px;
+  color: #14202e;
+  background-color: #ffffff;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+[data-tracking-page] input:focus {
+  outline: none;
+  border-color: #0d6c5f;
+  box-shadow: 0 0 0 4px rgb(37 186 166 / 0.2);
+}
+
+/* Botones (Buscar, Mostrar más): teal de la marca, contraste AA */
+[data-tracking-page] button {
+  background-color: #0d6c5f;
+  border-color: #0d6c5f;
+  color: #ffffff;
+  border-radius: 999px;
+  font-weight: 700;
+  transition:
+    background-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+[data-tracking-page] button:hover {
+  background-color: #0b3d37;
+  transform: translateY(-1px);
+}
+
+[data-tracking-page] button:focus-visible {
+  outline: 3px solid #ffc94d;
+  outline-offset: 2px;
+}
+
+/* Enlaces (Ir a la paquetería) */
+[data-tracking-page] a {
+  color: #0d6c5f;
+  font-weight: 700;
+}
+
+/* Línea de tiempo: puntos y textos */
+[data-tracking-page] li::marker {
+  color: #0d6c5f;
+}
+
+[data-tracking-page] time,
+[data-tracking-page] small {
+  color: #3f4c5c;
+}
+
+/* =========================================================================
+   TEMPORADA NAVIDEÑA (borrar en enero)
+   Un toque festivo y sobrio: franja dorada y copos sutiles en el encabezado.
+   ========================================================================= */
+[data-tracking-header] {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 3px solid #ffc94d;
+}
+
+[data-tracking-header]::after {
+  content: '✦  ❄  ✦  ❄  ✦';
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  letter-spacing: 0.35em;
+  color: rgb(255 241 201 / 0.75);
+  pointer-events: none;
+}
+
+[data-tracking-header] h1::after {
+  content: ' · ¡Felices fiestas! 🎄';
+  font-weight: 600;
+  color: #fff1c9;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-tracking-header]::after {
+    animation: af-twinkle 3.2s ease-in-out infinite;
+  }
+}
+
+@keyframes af-twinkle {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}

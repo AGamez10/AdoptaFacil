@@ -1,4 +1,8 @@
-import type { CoffeeLotStatus, CoffeeOrderStatus } from '@adoptafacil/contracts';
+import type {
+  CoffeeLotStatus,
+  CoffeeOrderStatus,
+  CoffeeShipmentStatus,
+} from '@adoptafacil/contracts';
 
 const pesos = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -54,4 +58,30 @@ export const ORDER_STATUS_LABEL: Record<CoffeeOrderStatus, string> = {
 /** Total de un pedido: bolsas × precio + envío. */
 export function orderTotal(quantity: number, unitPriceCop: number, shippingFeeCop: number): number {
   return quantity * unitPriceCop + shippingFeeCop;
+}
+
+export const SHIPMENT_STATUS_LABEL: Record<CoffeeShipmentStatus, string> = {
+  label_pending: 'Preparando tu guía',
+  label_failed: 'Guía sin generar',
+  label_created: 'Guía lista, esperando recolección',
+  picked_up: 'Recogido por la paquetería',
+  in_transit: 'En camino',
+  last_mile: 'En reparto en tu ciudad',
+  delivery_attempt: 'Intento de entrega',
+  delivered: 'Entregado',
+  exception: 'Novedad en el envío',
+  cancelled: 'Envío cancelado',
+};
+
+/** `3` → `3 días hábiles`; `null` → texto neutro. */
+export function formatDeliveryDays(days: number | null | undefined): string {
+  if (days === null || days === undefined) return 'Tiempo según la paquetería';
+  if (days <= 1) return 'Llega en 1 día hábil';
+  return `Llega en ${days} días hábiles`;
+}
+
+/** Nombre de paquetería legible: `interrapidisimo` → `Interrapidisimo`. */
+export function carrierName(raw: string | null | undefined): string {
+  if (!raw) return 'Paquetería';
+  return raw.replace(/[_-]+/g, ' ').replace(/\b\p{L}/gu, (c) => c.toUpperCase());
 }
