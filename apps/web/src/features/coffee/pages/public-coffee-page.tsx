@@ -3,8 +3,11 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   COFFEE_MAX_UNITS_PER_ORDER,
   COFFEE_RESERVATION_MINUTES,
+  COLOMBIA_DEPARTMENTS,
+  COLOMBIA_POSTAL_CODE_PATTERN,
   type CoffeeBuyerInput,
   type CoffeeCampaignOption,
+  type CoffeeShippingOption,
   type PublicCoffeeOffer,
 } from '@adoptafacil/contracts';
 import { Badge, Button, EmptyState, Input, Skeleton } from '@adoptafacil/ui';
@@ -15,8 +18,10 @@ import {
   CoffeeApiError,
   fetchCoffeeCampaigns,
   fetchCoffeeOffer,
+  quoteCoffeeShipping,
   startCoffeeCheckout,
 } from '../api/coffee-api';
+import { ShippingOptions, type ShippingQuoteState } from '../components/shipping-options';
 import { formatCop, orderTotal } from '../model/coffee-format';
 
 type LoadState =
@@ -32,10 +37,13 @@ const EMPTY_BUYER: CoffeeBuyerInput = {
   address: '',
   city: '',
   department: '',
+  postalCode: '',
 };
 
+type TextField = Exclude<keyof CoffeeBuyerInput, 'postalCode'>;
+
 const FIELDS: Array<{
-  key: keyof CoffeeBuyerInput;
+  key: TextField;
   label: string;
   type?: string;
   autoComplete: string;
@@ -48,9 +56,11 @@ const FIELDS: Array<{
     autoComplete: 'email',
   },
   { key: 'phone', label: 'Celular', type: 'tel', autoComplete: 'tel' },
-  { key: 'address', label: 'Dirección de entrega', autoComplete: 'street-address' },
-  { key: 'city', label: 'Ciudad o municipio', autoComplete: 'address-level2' },
-  { key: 'department', label: 'Departamento', autoComplete: 'address-level1' },
+  {
+    key: 'address',
+    label: 'Dirección de entrega (con barrio, apto o torre)',
+    autoComplete: 'street-address',
+  },
 ];
 
 /**
@@ -74,6 +84,8 @@ export function PublicCoffeePage() {
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quote, setQuote] = useState<ShippingQuoteState>({ status: 'idle' });
+  const [shippingOption, setShippingOption] = useState<CoffeeShippingOption | null>(null);
 
   const offer = state.status === 'ready' ? state.offer : null;
   useDocumentTitle(offer ? `${offer.productName} · AdoptaFácil` : 'Café de AdoptaFácil');
@@ -124,6 +136,43 @@ export function PublicCoffeePage() {
     if (maxUnits > 0 && quantity > maxUnits) setQuantity(maxUnits);
   }, [maxUnits, quantity]);
 
+  // Envío cotizado en vivo (Skydropx): cambiar bolsas o destino invalida la tarifa.
+  const liveShipping = offer?.shippingQuotes === true;
+  const postalCode = buyer.postalCode?.trim() ?? '';
+  const postalOk = postalCode === '' || COLOMBIA_POSTAL_CODE_PATTERN.test(postalCode);
+  const canQuote = buyer.department.trim().length >= 2 && buyer.city.trim().length >= 2 && postalOk;
+  useEffect(() => {
+    setQuote({ status: 'idle' });
+    setShippingOption(null);
+  }, [quantity, buyer.city, buyer.department, postalCode]);
+
+  const runQuote = async () => {
+    if (!lot || !canQuote) return;
+    setQuote({ status: 'loading' });
+    setShippingOption(null);
+    try {
+      const result = await quoteCoffeeShipping(code, {
+        lotId: lot.id,
+        quantity,
+        city: buyer.city.trim(),
+        department: buyer.department.trim(),
+        ...(postalCode ? { postalCode } : {}),
+      });
+      setQuote({ status: 'ready', options: result.options });
+      const cheapest = result.options.find((o) => o.cheapest) ?? result.options[0];
+      if (cheapest) setShippingOption(cheapest);
+    } catch (err) {
+      setQuote({
+        status: 'error',
+        message:
+          err instanceof Error ? err.message : 'No pudimos calcular el envío. Intenta de nuevo.',
+      });
+    }
+  };
+  const shippingFee = liveShipping
+    ? (shippingOption?.priceCop ?? null)
+    : (lot?.shippingFeeCop ?? 0);
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!lot || !campaignId) {
@@ -134,6 +183,14 @@ export function PublicCoffeePage() {
       setError('Debes autorizar el tratamiento de tus datos para poder enviarte el café.');
       return;
     }
+    if (!postalOk) {
+      setError('El código postal tiene 6 números. Si no lo sabes, déjalo vacío.');
+      return;
+    }
+    if (liveShipping && !shippingOption) {
+      setError('Calcula el envío y elige cómo quieres recibir tu café.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -141,7 +198,18 @@ export function PublicCoffeePage() {
         lotId: lot.id,
         quantity,
         campaignId,
-        buyer,
+        buyer: {
+          fullName: buyer.fullName,
+          email: buyer.email,
+          phone: buyer.phone,
+          address: buyer.address,
+          city: buyer.city,
+          department: buyer.department,
+          ...(postalCode ? { postalCode } : {}),
+        },
+        ...(liveShipping && shippingOption
+          ? { shippingQuoteToken: shippingOption.quoteToken }
+          : {}),
         acceptPrivacy: true,
       });
       window.location.assign(result.checkoutUrl);
@@ -154,6 +222,13 @@ export function PublicCoffeePage() {
       } else if (err instanceof CoffeeApiError && err.code === 'OUT_OF_STOCK') {
         setError(err.message);
         await load(false).catch(() => undefined);
+      } else if (
+        err instanceof CoffeeApiError &&
+        (err.code === 'SHIPPING_QUOTE_INVALID' || err.code === 'SHIPPING_QUOTE_REQUIRED')
+      ) {
+        setError(err.message);
+        setQuote({ status: 'idle' });
+        setShippingOption(null);
       } else if (err instanceof CoffeeApiError && err.code === 'LOT_NOT_ON_SALE') {
         setError(err.message);
         await load(false).catch(() => undefined);
@@ -241,7 +316,11 @@ export function PublicCoffeePage() {
                   <p className="mt-1 text-sm text-muted-foreground">
                     {offer.presentationGrams} g · quedan {lot.availableUnits}{' '}
                     {lot.availableUnits === 1 ? 'bolsa' : 'bolsas'}
-                    {lot.shippingFeeCop > 0 ? ` · envío ${formatCop(lot.shippingFeeCop)}` : ''}
+                    {liveShipping
+                      ? ' · envío calculado a tu ciudad'
+                      : lot.shippingFeeCop > 0
+                        ? ` · envío ${formatCop(lot.shippingFeeCop)}`
+                        : ''}
                   </p>
                 </section>
 
@@ -340,10 +419,19 @@ export function PublicCoffeePage() {
                     </div>
                   </div>
                   <dl className="space-y-1 text-sm">
+                    {liveShipping && (
+                      <div className="flex justify-between text-muted-foreground">
+                        <dt>Envío</dt>
+                        <dd data-testid="coffee-shipping-fee">
+                          {shippingFee === null ? 'Calcúlalo abajo' : formatCop(shippingFee)}
+                        </dd>
+                      </div>
+                    )}
                     <div className="flex justify-between">
                       <dt>Total a pagar</dt>
                       <dd className="text-lg font-extrabold" data-testid="coffee-total">
-                        {formatCop(orderTotal(quantity, lot.salePriceCop, lot.shippingFeeCop))}
+                        {formatCop(orderTotal(quantity, lot.salePriceCop, shippingFee ?? 0))}
+                        {shippingFee === null ? ' + envío' : ''}
                       </dd>
                     </div>
                     <div className="flex justify-between text-muted-foreground">
@@ -372,6 +460,78 @@ export function PublicCoffeePage() {
                       />
                     </div>
                   ))}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <label htmlFor="buyer-department" className="text-sm font-medium">
+                        Departamento
+                      </label>
+                      <select
+                        id="buyer-department"
+                        autoComplete="address-level1"
+                        required
+                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                        value={buyer.department}
+                        onChange={(e) => setBuyer((b) => ({ ...b, department: e.target.value }))}
+                      >
+                        <option value="">Elige…</option>
+                        {COLOMBIA_DEPARTMENTS.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="buyer-city" className="text-sm font-medium">
+                        Ciudad o municipio
+                      </label>
+                      <Input
+                        id="buyer-city"
+                        autoComplete="address-level2"
+                        required
+                        value={buyer.city}
+                        onChange={(e) => setBuyer((b) => ({ ...b, city: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="buyer-postalCode" className="text-sm font-medium">
+                      Código postal <span className="text-muted-foreground">(opcional)</span>
+                    </label>
+                    <Input
+                      id="buyer-postalCode"
+                      inputMode="numeric"
+                      autoComplete="postal-code"
+                      maxLength={6}
+                      aria-invalid={!postalOk}
+                      value={buyer.postalCode ?? ''}
+                      onChange={(e) =>
+                        setBuyer((b) => ({ ...b, postalCode: e.target.value.replace(/\D/g, '') }))
+                      }
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      6 números. Ayuda a que la paquetería ubique mejor tu dirección; si no lo
+                      sabes, búscalo en{' '}
+                      <a
+                        href="https://visor.codigopostal.gov.co/472/visor/"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline"
+                      >
+                        codigopostal.gov.co
+                      </a>
+                      .
+                    </p>
+                  </div>
+                  {liveShipping && (
+                    <ShippingOptions
+                      state={quote}
+                      selected={shippingOption?.quoteToken ?? null}
+                      canQuote={canQuote}
+                      onQuote={() => void runQuote()}
+                      onSelect={setShippingOption}
+                    />
+                  )}
                   <label className="flex items-start gap-2 text-sm">
                     <input
                       type="checkbox"
@@ -399,7 +559,12 @@ export function PublicCoffeePage() {
                   </p>
                 )}
 
-                <Button type="submit" className="w-full" size="lg" disabled={busy || !campaignId}>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  size="lg"
+                  disabled={busy || !campaignId || (liveShipping && !shippingOption)}
+                >
                   {busy ? 'Abriendo el pago…' : 'Pagar con Mercado Pago'}
                 </Button>
                 <p className="text-center text-xs text-muted-foreground">

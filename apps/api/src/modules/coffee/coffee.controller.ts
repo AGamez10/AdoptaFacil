@@ -23,6 +23,8 @@ import {
   type CoffeeDeliveryView,
   type CoffeeOrderStatus,
   type CoffeeOrderView,
+  type CoffeeShippingQuote,
+  type CoffeeShippingQuoteInput,
   type CoffeePhysicalSaleView,
   type CreateCoffeeDeliveryInput,
   type CreateCoffeePhysicalSaleInput,
@@ -43,6 +45,7 @@ import { Roles } from '../../core/rbac/roles.decorator';
 import { RolesGuard } from '../../core/rbac/roles.guard';
 import { CoffeeAdminService } from './coffee-admin.service';
 import { CoffeePhysicalSalesService } from './coffee-physical-sales.service';
+import { CoffeeShippingService } from './coffee-shipping.service';
 import { type CoffeeWebhookOutcome, CoffeePublicService } from './coffee-public.service';
 import {
   checkoutSchema,
@@ -54,6 +57,7 @@ import {
   orderStatusQuerySchema,
   physicalSalesQuerySchema,
   reversePhysicalSaleSchema,
+  shippingQuoteSchema,
   updateLotSchema,
 } from './coffee.schemas';
 
@@ -69,6 +73,7 @@ export class PlatformCoffeeController {
   constructor(
     private readonly admin: CoffeeAdminService,
     private readonly physicalSales: CoffeePhysicalSalesService,
+    private readonly shipping: CoffeeShippingService,
   ) {}
 
   @Get()
@@ -173,6 +178,26 @@ export class PlatformCoffeeController {
     return this.admin.markShipped(actor, id);
   }
 
+  /** Compra la guía en Skydropx (si no se generó sola o falló). */
+  @Post('orders/:id/label')
+  @HttpCode(204)
+  createLabel(
+    @CurrentUser() actor: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    return this.shipping.createLabel(actor.organizationId, id, actor.id);
+  }
+
+  /** Relee el rastreo del pedido en Skydropx. */
+  @Post('orders/:id/tracking/refresh')
+  @HttpCode(204)
+  refreshTracking(
+    @CurrentUser() actor: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    return this.shipping.sync(actor.organizationId, id, actor.id);
+  }
+
   @Get('deliveries')
   deliveries(): Promise<CoffeeDeliveryView[]> {
     return this.admin.listDeliveries();
@@ -196,7 +221,10 @@ export class PlatformCoffeeController {
 @UseGuards(ThrottlerGuard)
 @Throttle({ default: { limit: 60, ttl: 60_000 } })
 export class PublicCoffeeController {
-  constructor(private readonly coffee: CoffeePublicService) {}
+  constructor(
+    private readonly coffee: CoffeePublicService,
+    private readonly shipping: CoffeeShippingService,
+  ) {}
 
   /** La tienda: lo que se puede comprar en línea ahora. */
   @Get()
@@ -222,6 +250,17 @@ export class PublicCoffeeController {
     return this.coffee.offer(code, query.o ?? 'web');
   }
 
+  /** Tarifas de envío en vivo (Skydropx) para la ciudad del comprador. */
+  @Post(':code/shipping-quote')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 12, ttl: 10 * 60_000 } })
+  shippingQuote(
+    @Param('code') code: string,
+    @Body(new ZodValidationPipe(shippingQuoteSchema)) dto: CoffeeShippingQuoteInput,
+  ): Promise<CoffeeShippingQuote> {
+    return this.shipping.quote(code, dto);
+  }
+
   @Post(':code/checkout')
   @HttpCode(201)
   @Throttle({ default: { limit: 10, ttl: 10 * 60_000 } })
@@ -237,7 +276,19 @@ export class PublicCoffeeController {
 /** Notificaciones de pago de Mercado Pago de las ventas de café (públicas). */
 @Controller('coffee/webhooks')
 export class CoffeeWebhookController {
-  constructor(private readonly coffee: CoffeePublicService) {}
+  constructor(
+    private readonly coffee: CoffeePublicService,
+    private readonly shipping: CoffeeShippingService,
+  ) {}
+
+  /** Novedades de envío de Skydropx. El token de la URL es el secreto. */
+  @Post('skydropx/:token')
+  @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  skydropx(@Param('token') token: string, @Body() payload: unknown): Promise<{ applied: number }> {
+    return this.shipping.applyWebhook(token, payload);
+  }
 
   @Post('mercadopago')
   @HttpCode(200)

@@ -78,7 +78,7 @@ function fillBuyer() {
     'Nombre completo': 'Ana Pérez',
     'Correo (aquí llega tu comprobante)': 'ana@example.com',
     Celular: '3001234567',
-    'Dirección de entrega': 'Calle 1 # 2-3',
+    'Dirección de entrega (con barrio, apto o torre)': 'Calle 1 # 2-3',
     'Ciudad o municipio': 'Medellín',
     Departamento: 'Antioquia',
   };
@@ -168,6 +168,77 @@ describe('PublicCoffeePage', () => {
     expect(await screen.findByText('Vacunas de invierno')).toBeInTheDocument();
   });
 
+  it('quotes live shipping for the city, preselects the cheapest and pays with that rate', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    let quoteBody: Record<string, unknown> | null = null;
+    let checkoutBody: Record<string, unknown> | null = null;
+    stubFetch((url, init) => {
+      if (url.endsWith('/shipping-quote')) {
+        quoteBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return {
+          status: 200,
+          body: {
+            expiresAt: '2026-12-11T02:00:00.000Z',
+            options: [
+              {
+                quoteToken: 'cotizacion-economica',
+                carrier: 'interrapidisimo',
+                service: 'Mensajería',
+                estimatedDays: 3,
+                priceCop: 11500,
+                cheapest: true,
+                fastest: false,
+              },
+              {
+                quoteToken: 'cotizacion-rapida',
+                carrier: 'coordinadora',
+                service: 'Express',
+                estimatedDays: 1,
+                priceCop: 19900,
+                cheapest: false,
+                fastest: true,
+              },
+            ],
+          },
+        };
+      }
+      if (url.endsWith('/checkout')) {
+        checkoutBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return {
+          status: 201,
+          body: {
+            reference: 'cafe-abcdefghjkmnpqrstuvwxyz2',
+            checkoutUrl: 'https://mp.test/checkout',
+            reservedUntil: '2026-11-08T03:15:00.000Z',
+            totalCop: 41500,
+          },
+        };
+      }
+      return { status: 200, body: { ...offer(), shippingQuotes: true } };
+    });
+    renderAt(`/c/${CODE}`);
+
+    await screen.findByText('Cirugía de Lupe');
+    fillBuyer();
+    expect(screen.getByText('Pagar con Mercado Pago').closest('button')).toBeDisabled();
+    fireEvent.click(screen.getByText('Calcular envío'));
+    expect(await screen.findByText('Más económico')).toBeInTheDocument();
+    expect(quoteBody).toMatchObject({
+      lotId: 'lot-1',
+      quantity: 1,
+      city: 'Medellín',
+      department: 'Antioquia',
+    });
+    expect(screen.getByTestId('coffee-total')).toHaveTextContent('41.500');
+
+    fireEvent.click(screen.getByText('Coordinadora'));
+    expect(screen.getByTestId('coffee-total')).toHaveTextContent('49.900');
+    fireEvent.click(screen.getByText('Pagar con Mercado Pago'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://mp.test/checkout'));
+    expect(checkoutBody).toMatchObject({ shippingQuoteToken: 'cotizacion-rapida' });
+  });
+
   it('shows not-found for a code that is not a coffee code', async () => {
     const fetchMock = stubFetch(() => ({ status: 404, body: {} }));
     renderAt('/c/NOPE');
@@ -197,5 +268,51 @@ describe('CoffeeOrderPage', () => {
     expect(await screen.findByText('¡Pago confirmado!')).toBeInTheDocument();
     expect(screen.getByText('Vacunas de invierno')).toBeInTheDocument();
     expect(screen.getByText('Aporte de AdoptaFácil')).toBeInTheDocument();
+  });
+
+  it('shows the shipment: tracking number, branded tracking link and carrier events', async () => {
+    stubFetch(() => ({
+      status: 200,
+      body: {
+        reference: 'cafe-abcdefghjkmnpqrstuvwxyz2',
+        status: 'paid',
+        productName: 'Café de origen 250 g',
+        lotCode: 'L-001',
+        quantity: 1,
+        totalCop: 41500,
+        shippingFeeCop: 11500,
+        campaignTitle: 'Vacunas de invierno',
+        organizationName: 'Huellitas',
+        contributionTotalCop: 2200,
+        shipping: {
+          carrier: 'interrapidisimo',
+          service: 'Mensajería',
+          estimatedDays: 3,
+          status: 'in_transit',
+          trackingNumber: '240012345678',
+          trackingUrl: 'https://rastreo.adoptafacil.org/?guia=240012345678',
+          events: [
+            {
+              at: '2026-12-11T14:00:00.000Z',
+              description: 'En tránsito a Medellín',
+              location: 'Bogotá',
+            },
+          ],
+          shippedAt: '2026-12-11T10:00:00.000Z',
+          deliveredAt: null,
+          syncedAt: '2026-12-11T14:05:00.000Z',
+        },
+      },
+    }));
+    renderAt('/cafe/pedido/cafe-abcdefghjkmnpqrstuvwxyz2');
+
+    expect(await screen.findByTestId('coffee-shipment')).toBeInTheDocument();
+    expect(screen.getAllByText('En camino').length).toBeGreaterThan(0);
+    expect(screen.getByText('240012345678')).toBeInTheDocument();
+    expect(screen.getByText('Rastrear mi paquete').closest('a')).toHaveAttribute(
+      'href',
+      'https://rastreo.adoptafacil.org/?guia=240012345678',
+    );
+    expect(screen.getByText('En tránsito a Medellín')).toBeInTheDocument();
   });
 });

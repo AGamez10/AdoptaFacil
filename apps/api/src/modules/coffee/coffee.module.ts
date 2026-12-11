@@ -4,6 +4,8 @@ import { CoffeeAdminService } from './coffee-admin.service';
 import { CoffeeCheckoutClient } from './coffee-checkout.client';
 import { CoffeePhysicalSalesService } from './coffee-physical-sales.service';
 import { CoffeePublicService } from './coffee-public.service';
+import { CoffeeShippingService } from './coffee-shipping.service';
+import { SkydropxClient } from './skydropx.client';
 import {
   CoffeeWebhookController,
   PlatformCoffeeController,
@@ -23,6 +25,8 @@ import {
     CoffeePhysicalSalesService,
     CoffeePublicService,
     CoffeeCheckoutClient,
+    CoffeeShippingService,
+    SkydropxClient,
   ],
 })
 export class CoffeeModule {}

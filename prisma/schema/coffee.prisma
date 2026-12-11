@@ -96,6 +96,25 @@ model CoffeeOrder {
   paidAt                 DateTime? @map("paid_at")
   shippedAt              DateTime? @map("shipped_at")
   receiptSentAt          DateTime? @map("receipt_sent_at")
+  /// Envío con Skydropx (migración 20261211010000). Lo cotizado al pagar
+  /// (código postal, paquetería, servicio, días, tarifa) queda congelado.
+  shippingPostalCode     String?   @map("shipping_postal_code")
+  shippingCarrier        String?   @map("shipping_carrier")
+  shippingService        String?   @map("shipping_service")
+  shippingDays           Int?      @map("shipping_days")
+  shippingRateId         String?   @map("shipping_rate_id")
+  /// CoffeeShipmentStatus.
+  shipmentStatus         String?   @map("shipment_status")
+  skydropxShipmentId     String?   @map("skydropx_shipment_id")
+  trackingNumber         String?   @map("tracking_number")
+  trackingCarrier        String?   @map("tracking_carrier")
+  /// PDF de la guía (lleva la dirección del comprador): solo el panel.
+  labelUrl               String?   @map("label_url")
+  /// CoffeeShipmentEvent[] (los últimos, del más reciente al más viejo).
+  shipmentEvents         Json      @default("[]") @map("shipment_events")
+  shipmentError          String?   @map("shipment_error")
+  shipmentSyncedAt       DateTime? @map("shipment_synced_at")
+  deliveredAt            DateTime? @map("delivered_at")
   createdAt              DateTime  @default(now()) @map("created_at")
   updatedAt              DateTime  @updatedAt @map("updated_at")
 
