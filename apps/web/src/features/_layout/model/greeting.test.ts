@@ -21,3 +21,10 @@ describe('formatLongDateEs', () => {
     expect(formatLongDateEs(new Date(2026, 6, 12))).toBe('domingo, 12 de julio de 2026');
   });
 });
+
+describe('greetingLabel en temporada', () => {
+  it('en Navidad saluda con "Felices fiestas" a cualquier hora', () => {
+    expect(greetingLabel(new Date(2026, 11, 20, 8, 0), 'navidad')).toBe('Felices fiestas');
+    expect(greetingLabel(new Date(2026, 11, 20, 21, 0), 'navidad')).toBe('Felices fiestas');
+  });
+});

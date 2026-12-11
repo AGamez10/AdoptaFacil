@@ -292,3 +292,53 @@ describe('cada evento del catálogo se arma con su ejemplo', () => {
     if (d.ctaUrlVariable && d.defaults.ctaLabel) expect(email.html).toContain('af-btn');
   });
 });
+
+describe('temporada navideña en los correos', () => {
+  const donation = def('donation.thanks');
+  const data = { monto: 50000, enlace: 'https://app.adoptafacil.test/x' };
+
+  it('en Navidad lleva la cinta roja, dorada y verde y el saludo de fiestas', () => {
+    const email = composeEmail(donation, donation.defaults, data, {
+      webBaseUrl: WEB,
+      season: 'navidad',
+    });
+    expect(email.html).toContain('background:#C8302F');
+    expect(email.html).toContain('Felices fiestas.');
+  });
+
+  it('sin temporada el correo queda igual que siempre', () => {
+    const email = composeEmail(donation, donation.defaults, data, { webBaseUrl: WEB });
+    expect(email.html).not.toContain('#C8302F');
+    expect(email.html).not.toContain('Felices fiestas');
+  });
+
+  it('los correos de seguridad se quedan sobrios aunque sea Navidad', () => {
+    const reset = def('auth.password_reset');
+    const email = composeEmail(reset, reset.defaults, exampleValuesFor(reset), {
+      webBaseUrl: WEB,
+      season: 'navidad',
+    });
+    expect(email.html).not.toContain('Felices fiestas');
+    expect(email.html).not.toContain('#C8302F');
+  });
+
+  it('una organización con marca conserva su color arriba, pero saluda', () => {
+    const email = composeEmail(donation, donation.defaults, data, {
+      webBaseUrl: WEB,
+      organizationName: 'Huellitas',
+      brand: { accent: '#123456', button: '#123456', buttonText: '#ffffff' },
+      season: 'navidad',
+    });
+    expect(email.html).not.toContain('#C8302F');
+    expect(email.html).toContain('background:#123456');
+    expect(email.html).toContain('Felices fiestas.');
+  });
+
+  it('el correo sin plantilla también se viste en temporada', () => {
+    expect(composePlainEmail('Aviso', 'Hola', WEB, 'navidad').html).toContain('Felices fiestas.');
+  });
+});
+
+function exampleValuesFor(d: ReturnType<typeof def>) {
+  return exampleValues(d.variables);
+}

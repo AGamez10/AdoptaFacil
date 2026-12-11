@@ -3,6 +3,7 @@ import { MenuIcon, LogOutIcon } from '../icons';
 import { useNav } from '../navigation/nav-context';
 import { useSession } from '../auth';
 import { TransparencyIndicator } from '../transparency';
+import { SeasonGarland } from '../season';
 import { Brand } from './brand';
 import { PendingBell } from './pending-bell';
 import { PushNotificationsToggle } from './push-notifications-toggle';
@@ -27,6 +28,7 @@ export function Header() {
 
   return (
     <header className={styles.topbar}>
+      <SeasonGarland />
       {/* Drawer toggle — móvil/tablet only */}
       <Button
         variant="ghost"

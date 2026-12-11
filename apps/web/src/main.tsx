@@ -8,6 +8,10 @@ import { startEarlyPortalFetches } from './features/portals/api/early-fetch';
 import { installImageRetry } from './lib/image-retry';
 import { registerServiceWorker } from './lib/pwa';
 import { Shell } from './shell';
+import { applySeasonToDocument } from './shell/season/season';
+
+// Temporada (Navidad): <html data-season> antes del primer pintado.
+applySeasonToDocument();
 
 // Portal y ficha: el perfil, el tema y el animal se piden ya, en paralelo con
 // el resto de la carga (ver early-fetch.ts).

@@ -3,6 +3,7 @@ import type {
   EmailCategory,
   EmailIcon,
   EmailTheme,
+  PlatformSeason,
 } from '@adoptafacil/contracts';
 import { legalControllerFooterLine } from '@adoptafacil/contracts';
 import type { EmailBrand } from '../branding/org-email-branding';
@@ -106,7 +107,28 @@ export interface LayoutInput {
    * Ley 1581, unsubscribe) never changes.
    */
   brand?: EmailBrand;
+  /**
+   * Temporada de la plataforma (`activePlatformSeason`). En Navidad la barra
+   * superior se vuelve una cinta roja, dorada y verde y el pie lleva un saludo.
+   * Los correos de seguridad y los avisos importantes se quedan sobrios.
+   */
+  season?: PlatformSeason | null;
 }
+
+/** Temas que nunca se decoran: su tono debe ser serio. */
+const SOBER_THEMES: ReadonlySet<EmailTheme> = new Set<EmailTheme>(['security', 'alert']);
+
+/** Cinta navideña (tabla de celdas: Outlook no pinta degradados). */
+const XMAS_RIBBON =
+  '<tr><td style="padding:0;line-height:6px;font-size:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>' +
+  '<td width="40%" style="height:6px;line-height:6px;font-size:0;background:#C8302F;">&nbsp;</td>' +
+  '<td width="20%" style="height:6px;line-height:6px;font-size:0;background:#E8B84A;">&nbsp;</td>' +
+  '<td width="40%" style="height:6px;line-height:6px;font-size:0;background:#2F7A4F;">&nbsp;</td>' +
+  '</tr></table></td></tr>';
+
+const XMAS_GREETING = (soft: string) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td class="af-soft" style="background:${soft};border-radius:12px;padding:12px 16px;font-size:14px;line-height:1.5;color:${INK};">` +
+  `🎄 <strong>Felices fiestas.</strong> Gracias por acompañar este año a los animales que esperan hogar.</td></tr></table>`;
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const color = (value: string | undefined, fallback: string) =>
@@ -130,6 +152,13 @@ export function renderLayout(input: LayoutInput): string {
   const accent = branded ? color(input.brand?.accent, theme.accent) : theme.accent;
   const buttonBg = branded ? color(input.brand?.button, BUTTON) : BUTTON;
   const buttonText = branded ? color(input.brand?.buttonText, '#ffffff') : '#ffffff';
+
+  const festive = input.season === 'navidad' && !SOBER_THEMES.has(input.theme);
+  const topBar =
+    festive && !branded
+      ? XMAS_RIBBON
+      : `<tr><td style="height:6px;line-height:6px;font-size:0;background:${accent};">&nbsp;</td></tr>`;
+  const greeting = festive ? XMAS_GREETING(theme.soft) : '';
 
   const sender = branded
     ? `<span class="af-muted" style="font-size:13px;color:${MUTED};">a través de AdoptaFácil</span>`
@@ -212,7 +241,7 @@ export function renderLayout(input: LayoutInput): string {
   <tr>
     <td align="center" style="padding:28px 12px;">
       <table role="presentation" class="af-card" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;font-family:${FONT};box-shadow:0 2px 12px rgba(32,45,62,0.06);">
-        <tr><td style="height:6px;line-height:6px;font-size:0;background:${accent};">&nbsp;</td></tr>
+        ${topBar}
         <tr>
           <td class="af-pad" style="padding:24px 40px 8px 40px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -243,6 +272,7 @@ export function renderLayout(input: LayoutInput): string {
         </tr>
         <tr>
           <td class="af-pad" style="padding:24px 40px 28px 40px;">
+            ${greeting}
             <table role="presentation" class="af-rule" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #E3E8EC;">
               <tr>
                 <td class="af-muted" style="padding-top:18px;font-size:12px;line-height:1.6;color:${MUTED};">
