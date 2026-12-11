@@ -58,7 +58,7 @@ Todo vive en **un solo lugar**: `LEGAL_CONTROLLER` en `packages/contracts/src/le
 
 ## Datos que faltan (marcados ⟦así⟧ en los textos o en `LEGAL_CONTROLLER`)
 
-No son revisión legal: son datos del dueño. En la versión 2026-12-10 quedan ⟦PLAZO⟧ en "Qué es y qué no es" (atención de reportes y conservación de evidencia) y en la política (sección 11), y el país de Hostinger, Cloudflare y Mercado Pago y los proveedores de correo y de copias de seguridad en la política (sección 7). Al completarlos se publica una versión nueva.
+No son revisión legal: son datos del dueño. Plazos completados el 2026-12-11 en la misma versión 2026-12-10 (aún no se había desplegado ni aceptado): los reportes se evalúan en un máximo de 3 días hábiles; la evidencia, los datos tras cerrar la cuenta y los contratos de adopción se conservan el tiempo que establezca la ley. Siguen pendientes, en la política (sección 7), el país de Hostinger, Cloudflare y Mercado Pago y los proveedores de correo y de copias de seguridad.
 
 - Nombre, NIT, dirección y ciudad de la persona natural: **completados desde el RUT** (2026-11-23). Falta la matrícula mercantil (si existe). Luego, razón social y NIT de la sociedad. Fecha de publicación: 10 de diciembre de 2026 (completada). Dominio: adoptafacil.org (ya completado).
 - Encargados: Hostinger (VPS), Cloudflare (dominio y red), correo, copias de seguridad y Mercado Pago (cuenta propia de cada organización), en la política, sección 7. Falta confirmar el **país del centro de datos** elegido al contratar; como Hostinger es extranjera, puede ser transferencia internacional. Proveedores de correo y copias de seguridad, y el país donde procesa cada uno: pendientes.
