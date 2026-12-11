@@ -11,7 +11,7 @@ Es la primera barrera (el rol). Las reglas que dependen de datos (firmante desig
 prueban las suites de integración. El resumen en palabras está en
 `docs/seguridad/roles-y-organizaciones.md`, sección 9.
 
-Rutas: 499. Con `@Roles`: 313. Autenticadas sin `@Roles` (cada una revisada): 98. Públicas: 88.
+Rutas: 500. Con `@Roles`: 313. Autenticadas sin `@Roles` (cada una revisada): 98. Públicas: 89.
 
 | Ruta | Prop. | Admin | Oper. | Vet. | Vol. | Temp. | Audit. | P.Admin | P.Super | Otro acceso |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | --- |
@@ -101,6 +101,7 @@ Rutas: 499. Con `@Roles`: 313. Autenticadas sin `@Roles` (cada una revisada): 98
 | `POST /clinical-reminders/:id/acknowledge` | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `POST /clinical-reminders/:id/dismiss` | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `POST /coffee/webhooks/mercadopago` |  |  |  |  |  |  |  |  |  | pública |
+| `POST /coffee/webhooks/skydropx` |  |  |  |  |  |  |  |  |  | pública |
 | `POST /coffee/webhooks/skydropx/:token` |  |  |  |  |  |  |  |  |  | pública |
 | `POST /community/benefits/:id/pass` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
 | `GET /community/benefits/mine` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |

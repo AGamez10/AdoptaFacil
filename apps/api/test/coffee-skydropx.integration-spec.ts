@@ -405,6 +405,37 @@ describe('Café: envío con Skydropx (cotización, guía, rastreo)', () => {
     );
   });
 
+  it('el formato de Skydropx Colombia (Bearer + data.id del envío) también actualiza el pedido', async () => {
+    await request(server)
+      .post('/coffee/webhooks/skydropx')
+      .set('Authorization', 'Bearer otro-token-cualquiera-1234567890')
+      .send({ data: { type: 'resource', id: 'sh-1', attributes: { status: 'status' } } })
+      .expect(404);
+    const res = await request(server)
+      .post('/coffee/webhooks/skydropx')
+      .set('Authorization', `Bearer ${SKX_TOKEN}`)
+      .send({
+        data: {
+          type: 'resource',
+          id: 'sh-1',
+          attributes: { status: 'DELIVERED' },
+          links: { related: 'https://pro.skydropx.com.co/api/v1/resource/sh-1' },
+        },
+      })
+      .expect(200);
+    expect(res.body.applied).toBe(1);
+  });
+
+  it('un aviso con un id que no es de un envío relee los envíos en curso', async () => {
+    const res = await request(server)
+      .post('/coffee/webhooks/skydropx')
+      .set('Authorization', `Bearer ${SKX_TOKEN}`)
+      .send({ data: { type: 'resource', id: 'pkg-desconocido-123' } })
+      .expect(200);
+    // El único envío ya está entregado: nada que releer.
+    expect(res.body.applied).toBe(0);
+  });
+
   it('la tarifa elegida al pagar queda congelada con el pedido', async () => {
     const tx = admin.coffeeOrder.updateMany({
       where: { reference },

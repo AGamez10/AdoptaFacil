@@ -1,0 +1,1037 @@
+// Asistente de solicitud de adopción (BEM + SCSS, tokens del sistema).
+// Colores con las variables shadcn (`hsl(var(--…))`) para que funcione igual en
+// modo claro y oscuro; radios, sombras y tipografía con los tokens de marca.
+// Móvil primero: una columna y barra de acciones fija abajo; desde `lg`, la
+// ficha del animal y la lista de pasos acompañan a la izquierda.
+
+$lg: 1024px;
+$sm: 640px;
+
+// --- Disposición -------------------------------------------------------------
+
+.wizard {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+
+  @media (min-width: $lg) {
+    grid-template-columns: 17.5rem minmax(0, 1fr);
+    gap: 2rem;
+  }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  @media (min-width: $lg) {
+    position: sticky;
+    top: 5.5rem;
+  }
+}
+
+.main {
+  min-width: 0;
+  // Al cambiar de paso se desplaza aquí: que no quede bajo la barra fija.
+  scroll-margin-top: 6.5rem;
+}
+
+// --- Ficha del animal --------------------------------------------------------
+
+.pet {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.75rem;
+  border-radius: var(--af-r-card);
+  background: hsl(var(--card));
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-sm);
+
+  @media (min-width: $lg) {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    overflow: hidden;
+  }
+}
+
+.pet__photo {
+  position: relative;
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  background: var(--af-mint);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  // La guirnalda de temporada solo cabe en la ficha grande.
+  :global(.af-garland) {
+    display: none;
+  }
+
+  @media (min-width: $lg) {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    border-radius: 0;
+    overflow: visible;
+
+    img {
+      border-radius: 0;
+    }
+
+    :global(.af-garland) {
+      display: block;
+      bottom: -12px;
+    }
+  }
+}
+
+.pet__placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--af-teal-ink);
+  font-size: 1.75rem;
+
+  @media (min-width: $lg) {
+    font-size: 3.5rem;
+  }
+}
+
+.pet__body {
+  min-width: 0;
+
+  @media (min-width: $lg) {
+    padding: 1.25rem 1.25rem 1.125rem;
+  }
+}
+
+.pet__eyebrow {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+
+.pet__name {
+  font-family: var(--font-heading);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-extra);
+  line-height: 1.2;
+  color: hsl(var(--foreground));
+  overflow-wrap: anywhere;
+
+  @media (min-width: $lg) {
+    font-size: var(--fs-h2);
+  }
+}
+
+.pet__season {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: #a3242a;
+
+  svg {
+    flex: none;
+    color: #c8952a;
+  }
+
+  :global(.dark) & {
+    color: #f3b3ad;
+  }
+}
+
+// --- Lista de pasos (escritorio) --------------------------------------------
+
+.steps {
+  display: none;
+
+  @media (min-width: $lg) {
+    display: block;
+  }
+
+  ol {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+}
+
+.steps__button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--r-md);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: hsl(var(--muted-foreground));
+  text-align: left;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:not(:disabled) {
+    cursor: pointer;
+  }
+
+  &:not(:disabled):hover {
+    background: hsl(var(--accent));
+    color: hsl(var(--foreground));
+  }
+
+  &:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.steps__dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--r-full);
+  border: 2px solid hsl(var(--border) / 0.6);
+  background: hsl(var(--card));
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+
+  svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+}
+
+.steps__item[data-status='current'] .steps__button {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-weight: var(--fw-bold);
+  box-shadow: var(--shadow-sm);
+}
+
+.steps__item[data-status='current'] .steps__dot {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.steps__item[data-status='done'] .steps__dot {
+  border-color: hsl(var(--primary));
+  color: hsl(var(--primary));
+}
+
+.steps__item[data-status='visited'] .steps__dot {
+  border-color: hsl(var(--warning));
+  color: hsl(var(--foreground));
+}
+
+.steps__item[data-status='done'] .steps__button,
+.steps__item[data-status='visited'] .steps__button {
+  color: hsl(var(--foreground));
+}
+
+.trust {
+  display: flex;
+  gap: 0.5rem;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--muted-foreground));
+
+  svg {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: hsl(var(--primary));
+  }
+
+  @media (max-width: ($lg - 1px)) {
+    display: none;
+  }
+}
+
+// --- Tarjeta del paso --------------------------------------------------------
+
+.card {
+  position: relative;
+  border-radius: var(--af-r-card);
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--af-shadow-card);
+}
+
+.card__body {
+  padding: 1.25rem 1.125rem 1.5rem;
+
+  @media (min-width: $sm) {
+    padding: 1.75rem 2rem 2rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: af-step-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+
+@keyframes af-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.card__title {
+  font-family: var(--font-heading);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-extra);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  outline: none;
+
+  @media (min-width: $sm) {
+    font-size: var(--fs-h2);
+  }
+}
+
+.card__lead {
+  margin-top: 0.375rem;
+  max-width: 40rem;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: hsl(var(--muted-foreground));
+}
+
+.card__body > .card__lead + * {
+  margin-top: 1.5rem;
+}
+
+// --- Progreso ----------------------------------------------------------------
+
+.progress {
+  padding: 1rem 1.125rem 0;
+
+  @media (min-width: $sm) {
+    padding: 1.25rem 2rem 0;
+  }
+}
+
+.progress__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+  font-size: var(--fs-xs);
+}
+
+.progress__step {
+  font-weight: var(--fw-bold);
+  color: hsl(var(--primary));
+  letter-spacing: 0.02em;
+}
+
+.progress__label {
+  font-weight: var(--fw-medium);
+  color: hsl(var(--muted-foreground));
+}
+
+.progress__saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+    color: hsl(var(--primary));
+  }
+}
+
+.progress__track {
+  height: 0.375rem;
+  border-radius: var(--r-full);
+  background: hsl(var(--muted));
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--af-teal), hsl(var(--primary)));
+    transition: width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
+
+// --- Campos ------------------------------------------------------------------
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.grid2 {
+  display: grid;
+  gap: 1.25rem;
+
+  @media (min-width: $sm) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.nested {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding-left: 1rem;
+  border-left: 3px solid var(--af-mint);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.field_narrow {
+  max-width: 12rem;
+}
+
+.field__label {
+  padding: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  line-height: 1.4;
+  color: hsl(var(--foreground));
+}
+
+.field__optional {
+  font-weight: var(--fw-regular);
+  color: hsl(var(--muted-foreground));
+}
+
+.field__hint {
+  margin-top: -0.25rem;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--muted-foreground));
+}
+
+.field__input {
+  height: 2.875rem;
+  font-size: var(--fs-body); // 16px: iOS no hace zoom al enfocar
+}
+
+.field__textarea {
+  min-height: 7rem;
+  width: 100%;
+  resize: vertical;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-hairline-strong);
+  background: hsl(var(--background));
+  padding: 0.75rem;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: hsl(var(--foreground));
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 3px var(--brand-light);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: hsl(var(--destructive));
+  }
+}
+
+.field__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: hsl(var(--destructive));
+
+  &::before {
+    content: '!';
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    border-radius: var(--r-full);
+    background: hsl(var(--destructive));
+    color: hsl(var(--destructive-foreground));
+    font-size: 0.625rem;
+    font-weight: var(--fw-extra);
+  }
+}
+
+// --- Opciones (tarjetas, chips, lista) --------------------------------------
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  &[data-layout='cards'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem;
+
+    @media (min-width: $sm) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  &[data-layout='list'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+
+    @media (min-width: $sm) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+.choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem; // objetivo táctil ≥ 44px
+  padding: 0.5rem 1rem;
+  border-radius: var(--r-full);
+  border: 1.5px solid var(--border-hairline-strong);
+  background: hsl(var(--card));
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.1s ease;
+
+  &:hover {
+    border-color: hsl(var(--primary) / 0.55);
+    background: hsl(var(--accent) / 0.6);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:active {
+      transform: scale(0.98);
+    }
+  }
+
+  // Anillo de foco solo con teclado (no al tocar o hacer clic).
+  &:has(:focus-visible) {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  &[data-invalid] {
+    border-color: hsl(var(--destructive) / 0.6);
+  }
+
+  &[data-checked] {
+    border-color: hsl(var(--primary));
+    background: hsl(var(--accent));
+    box-shadow: inset 0 0 0 1px hsl(var(--primary));
+    font-weight: var(--fw-semibold);
+  }
+
+  .choices[data-layout='cards'] & {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 6rem;
+    padding: 1rem 0.75rem;
+    border-radius: var(--r-xl);
+    text-align: center;
+  }
+
+  .choices[data-layout='list'] & {
+    justify-content: space-between;
+    border-radius: var(--r-lg);
+    padding: 0.75rem 1rem;
+  }
+
+  .choices[data-layout='chips'] & {
+    padding-left: 0.625rem;
+  }
+}
+
+.choice__icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--r-full);
+  background: hsl(var(--muted));
+  color: hsl(var(--primary));
+  font-size: 1.25rem;
+  transition: background-color 0.15s ease;
+
+  .choice[data-checked] & {
+    background: hsl(var(--card));
+  }
+}
+
+.choice__label {
+  line-height: 1.3;
+}
+
+// Marca de "elegida": visible solo en la opción marcada (pills y tarjetas).
+.choice__check {
+  display: none;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: var(--r-full);
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+
+  svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  .choice[data-checked] & {
+    display: grid;
+  }
+
+  .choices[data-layout='cards'] & {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+  }
+}
+
+// Casilla de los chips de selección múltiple (siempre visible).
+.choice__tick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--r-sm);
+  border: 1.5px solid hsl(var(--border));
+  color: transparent;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  svg {
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+
+  .choice[data-checked] & {
+    border-color: hsl(var(--primary));
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+  }
+}
+
+// --- Casilla grande (referencia y autorización) -----------------------------
+
+.checkcard {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: var(--r-lg);
+  border: 1.5px solid var(--border-hairline-strong);
+  background: hsl(var(--card));
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+
+  &:hover {
+    border-color: hsl(var(--primary) / 0.55);
+  }
+
+  &:has(:focus-visible) {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  &[data-invalid] {
+    border-color: hsl(var(--destructive) / 0.7);
+  }
+
+  &[data-checked] {
+    border-color: hsl(var(--primary));
+    background: hsl(var(--accent));
+  }
+
+  &[data-tone='legal'] {
+    font-size: var(--fs-xs);
+    color: hsl(var(--foreground));
+  }
+}
+
+.checkcard__box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-top: 0.05rem;
+  border-radius: var(--r-sm);
+  border: 1.5px solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: transparent;
+
+  svg {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+
+  .checkcard[data-checked] & {
+    border-color: hsl(var(--primary));
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+  }
+}
+
+.checkcard__text {
+  min-width: 0;
+}
+
+// --- Contador del mensaje ----------------------------------------------------
+
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.counter__bar {
+  flex: none;
+  width: 4.5rem;
+  height: 0.3rem;
+  border-radius: var(--r-full);
+  background: hsl(var(--muted));
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    background: hsl(var(--warning));
+    transition: width 0.2s ease;
+  }
+
+  &[data-done] span {
+    background: hsl(var(--primary));
+  }
+}
+
+.counter__text {
+  font-size: var(--fs-xs);
+  color: hsl(var(--muted-foreground));
+}
+
+// --- Aviso de borrador recuperado ------------------------------------------
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--r-lg);
+  background: var(--af-sun-soft);
+  color: var(--af-ink);
+  font-size: var(--fs-sm);
+}
+
+.notice__action {
+  font-weight: var(--fw-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--af-ink);
+
+  &:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+}
+
+// --- Revisión ----------------------------------------------------------------
+
+.review {
+  display: grid;
+  gap: 0.75rem;
+
+  @media (min-width: $sm) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.review__group {
+  padding: 1rem 1.125rem;
+  border-radius: var(--r-lg);
+  background: hsl(var(--muted) / 0.55);
+}
+
+.review__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.review__title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+}
+
+.review__edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.25rem;
+  padding: 0 0.5rem;
+  border-radius: var(--r-md);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: hsl(var(--primary));
+
+  &:hover {
+    background: hsl(var(--card));
+  }
+
+  &:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+}
+
+.review__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.review__row {
+  display: grid;
+  gap: 0.125rem;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+
+  dt {
+    color: hsl(var(--muted-foreground));
+  }
+
+  dd {
+    color: hsl(var(--foreground));
+    font-weight: var(--fw-medium);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+}
+
+.consent {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.consent__title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+}
+
+// --- Acciones (fijas abajo en móvil) -----------------------------------------
+
+.actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  // A la derecha deja sitio al botón flotante de "Ayuda".
+  padding: 0.75rem 4.25rem calc(0.75rem + env(safe-area-inset-bottom, 0px)) 1.125rem;
+  border-top: 1px solid var(--border-hairline);
+  border-radius: 0 0 var(--af-r-card) var(--af-r-card);
+  background: hsl(var(--card) / 0.92);
+  backdrop-filter: blur(8px);
+
+  @media (min-width: $sm) {
+    position: static;
+    padding: 1rem 2rem 1.5rem;
+    background: transparent;
+    backdrop-filter: none;
+  }
+}
+
+.actions__hint {
+  margin-bottom: 0.5rem;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: hsl(var(--destructive));
+  text-align: right;
+}
+
+.actions__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+
+  button[type='submit'] {
+    flex: 1;
+    gap: 0.5rem;
+
+    @media (min-width: $sm) {
+      flex: none;
+      min-width: 11rem;
+    }
+  }
+
+  button {
+    gap: 0.375rem;
+  }
+}
+
+// --- Éxito -------------------------------------------------------------------
+
+.success {
+  padding: 2rem 1.25rem;
+  text-align: center;
+
+  @media (min-width: $sm) {
+    padding: 3rem 2.5rem;
+  }
+
+  .card__lead {
+    margin-inline: auto;
+  }
+}
+
+.success__badge {
+  display: inline-grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  margin-bottom: 1rem;
+  border-radius: var(--r-full);
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: 2rem;
+  box-shadow: 0 0 0 10px hsl(var(--accent));
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: af-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+  }
+}
+
+@keyframes af-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.next {
+  counter-reset: next;
+  display: grid;
+  gap: 0.75rem;
+  max-width: 32rem;
+  margin: 1.75rem auto 0;
+  text-align: left;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: hsl(var(--muted-foreground));
+
+  li {
+    counter-increment: next;
+    position: relative;
+    padding-left: 2.5rem;
+
+    &::before {
+      content: counter(next);
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: grid;
+      place-items: center;
+      width: 1.75rem;
+      height: 1.75rem;
+      border-radius: var(--r-full);
+      background: hsl(var(--accent));
+      color: hsl(var(--primary));
+      font-weight: var(--fw-bold);
+      font-size: var(--fs-xs);
+    }
+  }
+
+  strong {
+    display: block;
+    color: hsl(var(--foreground));
+  }
+}
+
+.success__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 2rem;
+
+  @media (min-width: $sm) {
+    flex-direction: row;
+    justify-content: center;
+  }
+}

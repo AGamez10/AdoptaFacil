@@ -319,7 +319,7 @@ export class CoffeeShippingService {
     const lot = await this.prisma.withOrgContext(teamId, (tx) =>
       tx.coffeeLot.findUniqueOrThrow({
         where: { id: input.lotId },
-        select: { product: { select: { presentationGrams: true } } },
+        select: { salePriceCop: true, product: { select: { presentationGrams: true } } },
       }),
     );
     const parcel = coffeeParcel(
@@ -335,6 +335,7 @@ export class CoffeeShippingService {
           this.origin,
           this.destination(input.department, input.city, input.postalCode),
           parcel,
+          lot.salePriceCop * input.quantity,
         )
       ).rates;
     } catch (error) {
@@ -478,7 +479,12 @@ export class CoffeeShippingService {
         }
       }
       if (!shipment) {
-        const { rates } = await this.skydropx.quote(this.origin, to, parcel);
+        const { rates } = await this.skydropx.quote(
+          this.origin,
+          to,
+          parcel,
+          input.declaredValueCop,
+        );
         const same = rates
           .filter((r) => r.carrier === order.shippingCarrier && r.service === order.shippingService)
           .sort(ratePriority)[0];
@@ -733,45 +739,87 @@ export class CoffeeShippingService {
    * verificable, así que el cuerpo NO se cree: solo se usa para saber qué
    * guía cambió, y el estado se relee en la API con nuestras credenciales.
    */
-  async applyWebhook(token: string, payload: unknown): Promise<{ applied: number }> {
+  /** Compara el token del webhook (URL o `Authorization: Bearer`) en tiempo constante. */
+  private webhookTokenMatches(given: string | undefined): boolean {
     const expected = this.webhookToken;
-    const a = Buffer.from(token);
-    const b = Buffer.from(expected ?? '');
-    if (!expected || a.length !== b.length || !timingSafeEqual(a, b)) {
+    if (!expected || !given) return false;
+    const a = Buffer.from(given.trim());
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
+  }
+
+  private async syncByOwner(owner: { organization_id: string; reference: string } | undefined) {
+    if (!owner) return false;
+    const order = await this.prisma.withOrgContext(owner.organization_id, (tx) =>
+      tx.coffeeOrder.findUnique({ where: { reference: owner.reference }, select: { id: true } }),
+    );
+    if (!order) return false;
+    await this.sync(owner.organization_id, order.id).catch((error) =>
+      this.logger.warn(`coffee webhook sync failed: ${(error as Error).message}`),
+    );
+    return true;
+  }
+
+  /**
+   * Aviso de Skydropx. El secreto llega en la URL (`/coffee/webhooks/skydropx/:token`)
+   * o en `Authorization: Bearer <token>` (así lo manda el formulario de
+   * webhooks de Skydropx Colombia). El cuerpo NO se cree: solo indica qué
+   * envío cambió (`data.id`, o un número de guía), y el estado se relee en la
+   * API con nuestras credenciales. Si el aviso no se puede atar a un pedido
+   * (p. ej. trae el id del paquete), se releen los envíos en curso.
+   */
+  async applyWebhook(
+    tokens: { path?: string; authorization?: string },
+    payload: unknown,
+  ): Promise<{ applied: number }> {
+    const bearer = tokens.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!this.webhookTokenMatches(tokens.path) && !this.webhookTokenMatches(bearer)) {
       throw new NotFoundException();
     }
     const numbers = new Set<string>();
+    const ids = new Set<string>();
+    const valid = (v: unknown): v is string =>
+      typeof v === 'string' && /^[A-Za-z0-9-]{4,80}$/.test(v);
     const walk = (node: unknown, depth: number) => {
-      if (depth > 6 || numbers.size >= 5) return;
+      if (depth > 6 || numbers.size + ids.size >= 10) return;
       if (Array.isArray(node)) node.forEach((n) => walk(n, depth + 1));
       else if (node && typeof node === 'object') {
         for (const [k, v] of Object.entries(node)) {
-          if (
-            (k === 'tracking_number' || k === 'master_tracking_number') &&
-            typeof v === 'string' &&
-            /^[A-Za-z0-9-]{4,80}$/.test(v)
-          ) {
+          if ((k === 'tracking_number' || k === 'master_tracking_number') && valid(v)) {
             numbers.add(v);
+          } else if ((k === 'id' || k === 'shipment_id') && valid(v)) {
+            ids.add(v);
           } else walk(v, depth + 1);
         }
       }
     };
     walk(payload, 0);
+    const done = new Set<string>();
     let applied = 0;
+    const apply = async (owner: { organization_id: string; reference: string } | undefined) => {
+      if (!owner || done.has(owner.reference)) return;
+      done.add(owner.reference);
+      if (await this.syncByOwner(owner)) applied++;
+    };
     for (const tn of numbers) {
       const rows = await this.prisma.$queryRaw<
         Array<{ organization_id: string; reference: string }>
       >(Prisma.sql`SELECT organization_id, reference FROM coffee_order_owner_by_tracking(${tn})`);
-      const owner = rows[0];
-      if (!owner) continue;
-      const order = await this.prisma.withOrgContext(owner.organization_id, (tx) =>
-        tx.coffeeOrder.findUnique({ where: { reference: owner.reference }, select: { id: true } }),
-      );
-      if (!order) continue;
-      await this.sync(owner.organization_id, order.id).catch((error) =>
-        this.logger.warn(`coffee webhook sync failed: ${(error as Error).message}`),
-      );
-      applied++;
+      await apply(rows[0]);
+    }
+    for (const id of ids) {
+      const rows = await this.prisma.$queryRaw<
+        Array<{ organization_id: string; reference: string }>
+      >(Prisma.sql`SELECT organization_id, reference FROM coffee_order_owner_by_shipment(${id})`);
+      await apply(rows[0]);
+    }
+    if (applied === 0 && numbers.size + ids.size > 0) {
+      // Aviso válido que no se pudo atar (id de paquete u otro recurso): se
+      // releen los envíos en curso, los más viejos primero.
+      const open = await this.prisma.$queryRaw<
+        Array<{ organization_id: string; reference: string }>
+      >(Prisma.sql`SELECT organization_id, reference FROM coffee_open_shipments(${10}::int)`);
+      for (const owner of open) await apply(owner);
     }
     return { applied };
   }

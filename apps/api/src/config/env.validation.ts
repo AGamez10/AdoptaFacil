@@ -222,11 +222,13 @@ export const envSchema = z.object({
   // Envíos del café con Skydropx PRO (docs/envios/skydropx.md). Sin
   // CLIENT_ID/SECRET el café sigue cobrando el envío fijo del lote. Credenciales
   // en Skydropx → Conexiones → API. Nunca se registran en logs.
-  SKYDROPX_BASE_URL: z.string().url().default('https://pro.skydropx.com'),
+  // Cuenta de Colombia: https://pro.skydropx.com.co (sandbox: https://sb-pro.skydropx.com.co).
+  SKYDROPX_BASE_URL: z.string().url().default('https://pro.skydropx.com.co'),
   SKYDROPX_CLIENT_ID: z.string().min(1).optional(),
   SKYDROPX_CLIENT_SECRET: z.string().min(1).optional(),
-  // Token largo y aleatorio que va en la URL del webhook registrado en Skydropx
-  // (`/coffee/webhooks/skydropx/<token>`). Sin él, el webhook responde 404.
+  // Secreto del webhook de Skydropx: el valor del encabezado `Authorization:
+  // Bearer <token>` del formulario de webhooks (o el final de la URL
+  // `/coffee/webhooks/skydropx/<token>`). Sin él, el webhook responde 404.
   SKYDROPX_WEBHOOK_TOKEN: z.string().min(24).optional(),
   // Comprar la guía sola apenas se confirma el pago. "false" = el equipo la
   // genera con un botón en el panel.
@@ -484,14 +486,17 @@ function assertProductionSafety(env: Env, ctx: z.RefinementCtx): void {
       );
     }
   }
-  // Sponsorships still charge through the shared PaymentPort without the
-  // organization's own Mercado Pago grant: under ADR-PAG-003 that would be
-  // custody (the adapter refuses it), so the module cannot be on in
-  // production until it charges with the organization's account.
-  if (env.FEATURE_SPONSORSHIPS) {
+  // Sponsorships charge with the ORGANIZATION's own Mercado Pago grant since
+  // #121 (SponsorshipCheckoutService → PaymentPort with mercadopagoCollector;
+  // the adapter refuses any charge without it), so under ADR-PAG-003 they need
+  // the same gateway and approval reference as donations and nothing more.
+  // Their payment is confirmed by the single Mercado Pago notification URL,
+  // which lives in the donations controller (`payments` flag): without it the
+  // notification answers 404 and no month would ever settle.
+  if (env.FEATURE_SPONSORSHIPS && !env.FEATURE_PAYMENTS) {
     fail(
       'FEATURE_SPONSORSHIPS',
-      "sponsorships do not charge with the organization's own Mercado Pago account yet; keep them off in production",
+      'sponsorships require FEATURE_PAYMENTS (their Mercado Pago notification is served by donations)',
     );
   }
   if (env.FEATURE_DONATION_CERTIFICATES && !env.FEATURE_PAYMENTS) {

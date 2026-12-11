@@ -253,7 +253,7 @@ export class SkydropxClient {
   ) {
     this.baseUrl = (
       (config.get('SKYDROPX_BASE_URL', { infer: true }) as string | undefined) ??
-      'https://pro.skydropx.com'
+      'https://pro.skydropx.com.co'
     ).replace(/\/+$/, '');
     this.clientId = config.get('SKYDROPX_CLIENT_ID', { infer: true }) as string | undefined;
     this.clientSecret = config.get('SKYDROPX_CLIENT_SECRET', { infer: true }) as string | undefined;
@@ -325,12 +325,12 @@ export class SkydropxClient {
       body = null;
     }
     if (!res.ok) {
-      const detail = isObj(body)
-        ? (str(body.message) ?? str(body.error) ?? str(body.errors) ?? '')
-        : '';
-      this.logger.warn(`skydropx ${method} ${path.split('?')[0]} → ${res.status}`);
+      const detail = skydropxErrorDetail(body);
+      this.logger.warn(
+        `skydropx ${method} ${path.split('?')[0]} → ${res.status}${detail ? ` ${detail.slice(0, 300)}` : ''}`,
+      );
       throw new SkydropxError(
-        `Skydropx ${res.status}${detail ? `: ${detail.slice(0, 200)}` : ''}`,
+        `Skydropx ${res.status}${detail ? `: ${detail.slice(0, 300)}` : ''}`,
         res.status,
       );
     }
@@ -342,10 +342,20 @@ export class SkydropxClient {
     from: SkydropxAddress,
     to: SkydropxAddress,
     parcel: SkydropxParcel,
+    declaredValueCop?: number,
   ): Promise<SkydropxQuotation> {
+    // Colombia: las paqueterías aseguran el envío y Skydropx exige el valor
+    // declarado (dentro del paquete y en la raíz); sin él responde 422.
+    const declared =
+      declaredValueCop && declaredValueCop > 0 ? Math.round(declaredValueCop) : undefined;
     let q = parseQuotation(
       await this.request('POST', '/api/v1/quotations', {
-        quotation: { address_from: from, address_to: to, parcel },
+        quotation: {
+          address_from: from,
+          address_to: to,
+          parcel: declared ? { ...parcel, declared_amount: declared } : parcel,
+          ...(declared ? { declared_amount: declared } : {}),
+        },
       }),
     );
     for (let i = 0; !q.completed && q.id && i < 8; i++) {
@@ -403,4 +413,36 @@ export class SkydropxClient {
     const qs = new URLSearchParams({ tracking_number: trackingNumber, carrier_name: carrier });
     return parseTracking(await this.request('GET', `/api/v1/shipments/tracking?${qs.toString()}`));
   }
+}
+
+/**
+ * El motivo de un rechazo de Skydropx en una línea (`message`, `error` o
+ * `errors`, que puede venir como texto, lista u objeto campo → mensajes).
+ * Solo nombres de campo y mensajes de validación: nunca datos del comprador
+ * más allá de lo que Skydropx repita (ciudad o departamento).
+ */
+export function skydropxErrorDetail(body: unknown): string {
+  const flat = (v: unknown, depth = 0): string => {
+    if (v === null || v === undefined || depth > 3) return '';
+    if (typeof v === 'string') return v;
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    if (Array.isArray(v))
+      return v
+        .map((x) => flat(x, depth + 1))
+        .filter(Boolean)
+        .join('; ');
+    if (typeof v === 'object') {
+      return Object.entries(v as Record<string, unknown>)
+        .map(([k, x]) => {
+          const inner = flat(x, depth + 1);
+          return inner ? `${k}: ${inner}` : '';
+        })
+        .filter(Boolean)
+        .join('; ');
+    }
+    return '';
+  };
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return flat(body);
+  const b = body as Record<string, unknown>;
+  return [flat(b.message), flat(b.error), flat(b.errors)].filter(Boolean).join(' | ');
 }

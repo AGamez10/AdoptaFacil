@@ -1,19 +1,27 @@
 import { Link, useParams } from 'react-router-dom';
 import { EmptyState } from '@adoptafacil/ui';
+import { useSeo } from '../../../seo/seo';
 import { PublicFooter, PublicNavbar } from '../../../shell/layout';
 import { LegalMarkdown } from '../components/legal-markdown';
-import { getLegalContent, listLegalVersions } from '../model/legal-content';
+import { getLegalContent } from '../model/legal-content';
 import { legalPath } from '../model/legal-path';
 
 /**
- * Página pública de un documento legal: `/legal/:slug` (versión vigente) o
- * `/legal/:slug/:version` (cualquier versión publicada, para releer
- * exactamente lo que se aceptó). Sin sesión.
+ * Página pública de un documento legal: `/legal/:slug` muestra solo la versión
+ * vigente (la aprobada). Las versiones anteriores no se listan; siguen
+ * disponibles únicamente por enlace directo `/legal/:slug/:version` (correos
+ * de aceptación y "Mis autorizaciones"), para releer exactamente lo que cada
+ * persona aceptó. Sin sesión.
  */
 export function LegalDocumentPage() {
   const { slug = '', version } = useParams();
   const content = getLegalContent(slug, version);
-  const versions = listLegalVersions(slug);
+  // Una versión anterior no se indexa y apunta a la vigente como canónica.
+  useSeo({
+    title: content?.descriptor.title ?? 'Documento legal',
+    path: legalPath(slug),
+    noindex: !content || !content.isCurrent,
+  });
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -30,7 +38,7 @@ export function LegalDocumentPage() {
             </p>
             {!content.isCurrent && (
               <p role="note" className="rounded-md border border-border bg-muted p-3 text-sm">
-                Esta no es la versión vigente.{' '}
+                Esta versión ya no está vigente; se conserva solo como registro de lo que se aceptó.{' '}
                 <Link to={legalPath(slug)} className="underline underline-offset-2">
                   Ver la versión vigente
                 </Link>
@@ -38,23 +46,6 @@ export function LegalDocumentPage() {
               </p>
             )}
             <LegalMarkdown markdown={content.markdown} />
-            {versions.length > 1 && (
-              <nav
-                aria-label="Versiones publicadas"
-                className="border-t border-border pt-4 text-sm"
-              >
-                <p className="mb-2 font-medium">Versiones publicadas</p>
-                <ul className="space-y-1">
-                  {versions.map((v) => (
-                    <li key={v}>
-                      <Link to={legalPath(slug, v)} className="underline underline-offset-2">
-                        {v}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
           </article>
         ) : (
           <EmptyState
