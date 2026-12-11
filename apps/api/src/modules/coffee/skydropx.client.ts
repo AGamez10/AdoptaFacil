@@ -342,10 +342,20 @@ export class SkydropxClient {
     from: SkydropxAddress,
     to: SkydropxAddress,
     parcel: SkydropxParcel,
+    declaredValueCop?: number,
   ): Promise<SkydropxQuotation> {
+    // Colombia: las paqueterías aseguran el envío y Skydropx exige el valor
+    // declarado (dentro del paquete y en la raíz); sin él responde 422.
+    const declared =
+      declaredValueCop && declaredValueCop > 0 ? Math.round(declaredValueCop) : undefined;
     let q = parseQuotation(
       await this.request('POST', '/api/v1/quotations', {
-        quotation: { address_from: from, address_to: to, parcel },
+        quotation: {
+          address_from: from,
+          address_to: to,
+          parcel: declared ? { ...parcel, declared_amount: declared } : parcel,
+          ...(declared ? { declared_amount: declared } : {}),
+        },
       }),
     );
     for (let i = 0; !q.completed && q.id && i < 8; i++) {

@@ -319,7 +319,7 @@ export class CoffeeShippingService {
     const lot = await this.prisma.withOrgContext(teamId, (tx) =>
       tx.coffeeLot.findUniqueOrThrow({
         where: { id: input.lotId },
-        select: { product: { select: { presentationGrams: true } } },
+        select: { salePriceCop: true, product: { select: { presentationGrams: true } } },
       }),
     );
     const parcel = coffeeParcel(
@@ -335,6 +335,7 @@ export class CoffeeShippingService {
           this.origin,
           this.destination(input.department, input.city, input.postalCode),
           parcel,
+          lot.salePriceCop * input.quantity,
         )
       ).rates;
     } catch (error) {
@@ -478,7 +479,12 @@ export class CoffeeShippingService {
         }
       }
       if (!shipment) {
-        const { rates } = await this.skydropx.quote(this.origin, to, parcel);
+        const { rates } = await this.skydropx.quote(
+          this.origin,
+          to,
+          parcel,
+          input.declaredValueCop,
+        );
         const same = rates
           .filter((r) => r.carrier === order.shippingCarrier && r.service === order.shippingService)
           .sort(ratePriority)[0];
