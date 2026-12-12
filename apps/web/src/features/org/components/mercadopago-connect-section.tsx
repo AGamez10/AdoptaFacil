@@ -157,7 +157,7 @@ export function MercadoPagoConnectSection() {
           <p className="text-sm text-muted-foreground">Consultando el estado de la conexión…</p>
         ) : status?.connected ? (
           <>
-            <PaymentsActiveStatus />
+            <PaymentsActiveStatus donations={status.donations} />
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline">Cuenta conectada</Badge>
               {status.mpUserId && (

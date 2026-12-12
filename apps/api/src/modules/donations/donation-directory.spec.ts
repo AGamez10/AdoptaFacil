@@ -55,6 +55,30 @@ describe('donation directory', () => {
     expect(build(noMp, off).canReceiveDonations).toBe(false);
   });
 
+  it('a non-formalized org receives donations only with the responsible person ID approved (2026-12-12)', () => {
+    const withId = raw({
+      formalizationState: 'informal',
+      validDocumentTypes: ['legal_representative_id'],
+    });
+    expect(build(withId)).toMatchObject({
+      canReceiveDonations: true,
+      recipientKind: 'natural_person',
+      donorBenefit: 'receipt',
+      verified: false,
+    });
+    expect(
+      build(
+        raw({ formalizationState: 'en_proceso', validDocumentTypes: ['legal_representative_id'] }),
+      ).recipientKind,
+    ).toBe('natural_person');
+    // Without a connected account, or with the switch off, it does not.
+    expect(build({ ...withId, mercadoPagoConnected: false }).canReceiveDonations).toBe(false);
+    expect(build(withId, { ...MP, informalDonations: false }).canReceiveDonations).toBe(false);
+    // A legal person is a legal entity; a blocked org exposes no recipient.
+    expect(build(raw({ formalizationState: 'esal' })).recipientKind).toBe('legal_entity');
+    expect(build(raw({ formalizationState: 'informal' })).recipientKind).toBeUndefined();
+  });
+
   it('never trusts rteVigente outside ESAL_RTE and falls back to informal on unknown states', () => {
     const esal = build(raw({ formalizationState: 'esal', rteVigente: true }));
     expect(esal.rteVigente).toBe(false);
