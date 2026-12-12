@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { getStorageToken } from '@nestjs/throttler';
-import { computeBreakdown } from '@adoptafacil/contracts';
+import { computeBreakdown, INFORMAL_DONATIONS_MONTHLY_CAP_COP } from '@adoptafacil/contracts';
 import { AppModule } from '../src/app.module';
 import { purgeOrganizations } from './support/cleanup';
 import { completeTestProfile } from './support/profile';
@@ -348,6 +348,93 @@ describe('Donations (M05: donate + breakdown + receipt)', () => {
         data: { formalizationState: 'formalizada' },
       });
     }
+  });
+
+  // Dueño (2026-12-12): un rescatista NO formalizado sí recibe donaciones
+  // únicas, con la cédula del responsable aprobada, aviso aceptado por el
+  // donante y tope mensual. Los apadrinamientos siguen siendo de personas jurídicas.
+  it('a NON-formalized org with the responsible ID approved collects, with notice and monthly cap', async () => {
+    const reg = await request(server)
+      .post('/auth/register/organization')
+      .send({
+        ...LEGAL_ORG,
+        organizationName: 'Rescatista Informal',
+        displayName: 'Responsable Informal',
+        email: `t050-inf-${randomUUID()}@test.local`,
+        password,
+      })
+      .expect(201);
+    const informalId = reg.body.user.organizationId as string;
+    orgIds.push(informalId);
+    await approveTestOrganization(admin, informalId);
+    await formalizeTestOrganization(admin, informalId, 'informal');
+    const availability = () =>
+      request(server).get(`/public/donations/organizations/${informalId}/availability`).expect(200);
+    const donate = (intendedAmount: number, ack?: boolean) =>
+      request(server)
+        .post('/donations')
+        .set('Authorization', `Bearer ${personToken}`)
+        .send({
+          organizationId: informalId,
+          intendedAmount,
+          idempotencyKey: `inf-${randomUUID()}`,
+          ...(ack === undefined ? {} : { acknowledgedNaturalPersonRecipient: ack }),
+        });
+
+    // Sin la cédula aprobada: no cobra.
+    expect((await availability()).body).toEqual({
+      organizationId: informalId,
+      canReceiveDonations: false,
+    });
+    await donate(20_000, true).expect(409);
+
+    await admin.organizationDocument.create({
+      data: {
+        organizationId: informalId,
+        type: 'legal_representative_id',
+        storageRef: `test/${randomUUID()}.pdf`,
+        version: 1,
+        status: 'approved',
+        reviewedAt: new Date(),
+      },
+    });
+    expect((await availability()).body).toEqual({
+      organizationId: informalId,
+      canReceiveDonations: true,
+      recipientKind: 'natural_person',
+    });
+
+    // Sin aceptar el aviso: 400 y nada creado.
+    const noAck = await donate(20_000).expect(400);
+    expect(noAck.body.code).toBe('NATURAL_PERSON_ACK_REQUIRED');
+    await donate(20_000, false).expect(400);
+    expect(await admin.donation.count({ where: { organizationId: informalId } })).toBe(0);
+
+    // Con el aviso aceptado: se crea y la auditoría guarda la prueba.
+    const ok = await donate(20_000, true).expect(201);
+    const audit = await admin.auditLog.findFirst({
+      where: { organizationId: informalId, action: 'donation.created', entityId: ok.body.id },
+    });
+    expect(audit?.metadata).toMatchObject({
+      recipientKind: 'natural_person',
+      naturalPersonNoticeAccepted: true,
+    });
+
+    // Por encima del tope mensual (el pendiente reciente ya cuenta): 409.
+    await donate(INFORMAL_DONATIONS_MONTHLY_CAP_COP, true).expect(409);
+    expect(await admin.donation.count({ where: { organizationId: informalId } })).toBe(1);
+
+    // El estado de cobros que ve la organización lo dice (no "Cobros activos" a secas).
+    const status = await request(server)
+      .get('/org/mercadopago/status')
+      .set('Authorization', `Bearer ${reg.body.tokens.accessToken}`);
+    expect(status.status).toBe(200);
+    expect(status.body.donations).toMatchObject({
+      allowed: true,
+      recipientKind: 'natural_person',
+      monthlyCap: INFORMAL_DONATIONS_MONTHLY_CAP_COP,
+      receivedThisMonth: 20_000,
+    });
   });
 
   it('run-final B4: POST /donations has a per-client budget (20 per 10 minutes)', async () => {

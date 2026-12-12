@@ -36,7 +36,7 @@ import { OnboardingHelpCard } from '../../guide/components/onboarding-help-card'
 import { DocumentTypeIcon, UploadCloudIcon } from '../components/document-icons';
 import { TextField } from '../components/profile-fields';
 import { PrivateFileViewer } from '../../../lib/private-file-viewer';
-import { DOCUMENT_ACCEPT, validateUpload } from '../lib/storage';
+import { DOCUMENT_ACCEPT, LEGAL_DOCUMENT_MAX_FILE_MB, validateUpload } from '../lib/storage';
 import styles from './org-documents-page.module.scss';
 import { dateBounds, dateError } from '../../../lib/date-rules';
 
@@ -236,7 +236,7 @@ export function OrgDocumentsPage() {
       });
       return;
     }
-    const invalid = validateUpload(file, DOCUMENT_ACCEPT);
+    const invalid = validateUpload(file, DOCUMENT_ACCEPT, LEGAL_DOCUMENT_MAX_FILE_MB);
     if (invalid) {
       toast({ title: 'Archivo no válido', description: invalid, variant: 'warning' });
       return;
@@ -522,7 +522,7 @@ export function OrgDocumentsPage() {
           <div className="space-y-3">
             <div className={styles['upload-field']}>
               <label htmlFor="doc-file" className={styles['upload-field__label']}>
-                Archivo (PDF o imagen, máx. 15 MB)
+                Archivo (PDF o imagen, máx. {LEGAL_DOCUMENT_MAX_FILE_MB} MB)
               </label>
               <input
                 id="doc-file"

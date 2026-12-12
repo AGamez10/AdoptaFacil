@@ -11,6 +11,7 @@ import type { TenantContextService } from '../../core/tenant/tenant-context.serv
 import type { NotificationPort } from '../../core/notifications/notification.port';
 import {
   currentLegalAcceptanceItems,
+  INFORMAL_DONATIONS_MONTHLY_CAP_COP,
   type PaymentPort,
   requiredGuestLegalDocuments,
 } from '@adoptafacil/contracts';
@@ -822,6 +823,7 @@ describe('DonationsService.getOrganizationAvailability', () => {
     await expect(h.service.getOrganizationAvailability('org-1')).resolves.toEqual({
       organizationId: 'org-1',
       canReceiveDonations: true,
+      recipientKind: 'legal_entity',
     });
     expect(h.queryRaw).not.toHaveBeenCalled();
   });
@@ -963,5 +965,185 @@ describe('DonationsService.applyWebhook — PAY-003 read-back checks', () => {
     verifyAndNormalizeWebhookRef.mockRejectedValueOnce(new Error('signature mismatch'));
     await expect(h.service.applyWebhook({}, 'sig')).rejects.toBeInstanceOf(ForbiddenException);
     expect(h.queryRaw).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Owner's decision 2026-12-12: informal rescuers and foster homes receive
+ * one-off donations too (all the money of animal rescue goes through here and
+ * stays auditable), with controls: the responsible person's ID approved by the
+ * platform, the donor's explicit acknowledgement, a monthly cap, and campaigns
+ * above the cap only for legal persons.
+ */
+describe('DonationsService — donations to a non-formalized organization', () => {
+  interface InformalTx {
+    state?: string;
+    idDocument?: { status: string; expiresAt: Date | null } | null;
+    monthTotal?: number;
+    campaignGoal?: number;
+  }
+
+  function informal(
+    opts: InformalTx = {},
+    configValues: Record<string, unknown> = {},
+  ): ReturnType<typeof makeService> & { aggregate: jest.Mock } {
+    const h = makeService(configValues);
+    const aggregate = jest
+      .fn()
+      .mockResolvedValue({ _sum: { intendedAmount: opts.monthTotal ?? null } });
+    h.withOrgContext.mockImplementation(async (_orgId: string, fn: (tx: unknown) => unknown) =>
+      fn({
+        organizationProfile: {
+          findUnique: jest.fn().mockResolvedValue({ formalizationState: opts.state ?? 'informal' }),
+        },
+        organizationDocument: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue(
+              opts.idDocument === undefined
+                ? { status: 'approved', expiresAt: null }
+                : opts.idDocument,
+            ),
+        },
+        donation: { aggregate },
+        campaign: {
+          count: jest.fn().mockResolvedValue(1),
+          findFirst: jest.fn().mockResolvedValue({ goalAmount: opts.campaignGoal ?? 1_000_000 }),
+        },
+        legalAcceptance: { createMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      }),
+    );
+    return { ...h, aggregate };
+  }
+
+  const row = {
+    id: 'don-inf',
+    organization_id: 'org-1',
+    donor_user_id: null,
+    concept_kind: 'organization',
+    concept_id: 'org-1',
+    intended_amount: 50_000,
+    amount_charged: 50_000,
+    currency: 'COP',
+    breakdown: { amountCharged: 50_000, gross: 50_000, net: 50_000 },
+    collection_id: 'col-1',
+    idempotency_key: 'idem-key-guest-1',
+    status: 'pending',
+    payer: { fullName: 'Invitado Test', email: 'guest@test.dev' },
+    anonymous: false,
+    created_at: new Date('2026-12-12T00:00:00.000Z'),
+    updated_at: new Date('2026-12-12T00:00:00.000Z'),
+  };
+  const payer = { fullName: 'Invitado Test', email: 'guest@test.dev' };
+
+  it('is available and says the money goes to a natural person', async () => {
+    const h = informal();
+    await expect(h.service.getOrganizationAvailability('org-1')).resolves.toEqual({
+      organizationId: 'org-1',
+      canReceiveDonations: true,
+      recipientKind: 'natural_person',
+    });
+  });
+
+  it('is NOT available without the responsible person ID approved (missing, pending or expired)', async () => {
+    for (const idDocument of [
+      null,
+      { status: 'pending', expiresAt: null },
+      { status: 'approved', expiresAt: new Date('2020-01-01T00:00:00Z') },
+    ]) {
+      const h = informal({ idDocument });
+      await expect(h.service.getOrganizationAvailability('org-1')).resolves.toEqual({
+        organizationId: 'org-1',
+        canReceiveDonations: false,
+      });
+      h.queryRaw.mockResolvedValueOnce([]);
+      await expect(
+        h.service.create(undefined, {
+          ...BASE_INPUT,
+          payer,
+          acknowledgedNaturalPersonRecipient: true,
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(h.createCollection).not.toHaveBeenCalled();
+    }
+  });
+
+  it('INFORMAL_DONATIONS=off: only legal persons collect, as before', async () => {
+    const h = informal({}, { INFORMAL_DONATIONS: 'off' });
+    await expect(h.service.getOrganizationAvailability('org-1')).resolves.toEqual({
+      organizationId: 'org-1',
+      canReceiveDonations: false,
+    });
+  });
+
+  it('requires the donor to acknowledge the notice (400) and charges nothing', async () => {
+    const h = informal();
+    h.queryRaw.mockResolvedValueOnce([]);
+    await expect(h.service.create(undefined, { ...BASE_INPUT, payer })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(h.createCollection).not.toHaveBeenCalled();
+  });
+
+  it('creates the donation with the acknowledgement and audits it', async () => {
+    const h = informal({ monthTotal: 100_000 });
+    h.queryRaw.mockResolvedValueOnce([]);
+    h.queryRaw.mockResolvedValueOnce([row]);
+    const result = await h.service.create(undefined, {
+      ...BASE_INPUT,
+      payer,
+      acknowledgedNaturalPersonRecipient: true,
+    });
+    expect(result.id).toBe('don-inf');
+    expect(h.createCollection).toHaveBeenCalledTimes(1);
+    expect(h.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'donation.created',
+        metadata: expect.objectContaining({
+          recipientKind: 'natural_person',
+          naturalPersonNoticeAccepted: true,
+        }),
+      }),
+    );
+  });
+
+  it('refuses (409) a donation that would go over the monthly cap', async () => {
+    const h = informal({ monthTotal: INFORMAL_DONATIONS_MONTHLY_CAP_COP - 10_000 });
+    h.queryRaw.mockResolvedValueOnce([]);
+    await expect(
+      h.service.create(undefined, {
+        ...BASE_INPUT,
+        payer,
+        acknowledgedNaturalPersonRecipient: true,
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(h.createCollection).not.toHaveBeenCalled();
+    expect(h.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'donation.informal_cap_reached' }),
+    );
+  });
+
+  it('refuses (409) a campaign whose goal is above the cap', async () => {
+    const h = informal({ campaignGoal: INFORMAL_DONATIONS_MONTHLY_CAP_COP + 1 });
+    h.queryRaw.mockResolvedValueOnce([]);
+    await expect(
+      h.service.create(undefined, {
+        ...BASE_INPUT,
+        payer,
+        concept: { kind: 'campaign', id: '7d3c4a1e-0000-4000-8000-000000000001' },
+        acknowledgedNaturalPersonRecipient: true,
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(h.createCollection).not.toHaveBeenCalled();
+  });
+
+  it('a legal person needs no acknowledgement and has no cap', async () => {
+    const h = informal({ state: 'formalizada', monthTotal: 999_000_000 });
+    h.queryRaw.mockResolvedValueOnce([]);
+    h.queryRaw.mockResolvedValueOnce([row]);
+    await expect(h.service.create(undefined, { ...BASE_INPUT, payer })).resolves.toMatchObject({
+      id: 'don-inf',
+    });
+    expect(h.aggregate).not.toHaveBeenCalled();
   });
 });

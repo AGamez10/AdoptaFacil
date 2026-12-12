@@ -14,6 +14,7 @@
 //
 // Browser-safe, dependency-free.
 
+import type { DonationRecipientKind } from './donations';
 import type { PaymentBreakdown, PaymentStatus } from './payments';
 import type { PlanKey } from './plans';
 
@@ -40,6 +41,28 @@ export interface MercadoPagoConnectStatusView {
   connectedAt?: string;
   /** When the current access token expires (renewed automatically). */
   expiresAt?: string;
+  /**
+   * ADDITIVE: whether the organization can open NEW online donations today,
+   * apart from the connection itself. A connected account alone is not
+   * "Cobros activos": the organization must also be approved, and a
+   * non-formalized one needs the ID of its responsible person approved and
+   * room under the monthly cap.
+   */
+  donations?: DonationCollectionStatus;
+}
+
+/** Why online donations are blocked even with a connected account. */
+export type DonationCollectionBlocker =
+  'not_approved' | 'not_formal' | 'identity_unverified' | 'monthly_cap_reached';
+
+export interface DonationCollectionStatus {
+  allowed: boolean;
+  recipientKind?: DonationRecipientKind;
+  blockedBy?: DonationCollectionBlocker;
+  /** Only for a non-formalized organization: its monthly cap and what it
+   *  already received this month (pesos, Colombian calendar month). */
+  monthlyCap?: number;
+  receivedThisMonth?: number;
 }
 
 /** Query flag the API adds when it redirects back to the web after OAuth. */

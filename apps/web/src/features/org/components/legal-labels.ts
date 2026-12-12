@@ -30,6 +30,7 @@ export const DOCUMENT_NAMES: Record<string, string> = {
   [DocumentType.Rut]: 'RUT',
   [DocumentType.ExistenceRepresentationCertificate]:
     'Certificado de existencia y representación legal',
-  [DocumentType.LegalRepresentativeId]: 'Cédula del representante legal',
+  [DocumentType.LegalRepresentativeId]:
+    'Cédula del representante legal o de la persona responsable',
   [DocumentType.Other]: 'Otro documento',
 };

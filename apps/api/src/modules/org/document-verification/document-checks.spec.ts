@@ -189,9 +189,12 @@ NUMERO 52.345.678 PEREZ GOMEZ MARIA`;
     expect(swapped.message).toContain('no parece el RUT');
     expect(swapped.message).toContain('Parece el certificado de Cámara de Comercio');
 
-    const other = checkDocumentKind(DocumentType.ExistenceRepresentationCertificate, PET_PHOTO_PDF);
-    expect(other.result).toBe('mismatch');
-    expect(other.message).toContain('RUES');
+    const chamberAsRut = checkDocumentKind(
+      DocumentType.ExistenceRepresentationCertificate,
+      RUT_RTE,
+    );
+    expect(chamberAsRut).toMatchObject({ result: 'mismatch', looksLike: DocumentType.Rut });
+    expect(chamberAsRut.message).toContain('RUES');
 
     // El RUT en la tarjeta de la cédula: el RUT trae "cédula" como opción, pero no es una cédula.
     expect(checkDocumentKind(DocumentType.LegalRepresentativeId, RUT_RTE)).toMatchObject({
@@ -205,6 +208,20 @@ NUMERO 52.345.678 PEREZ GOMEZ MARIA`;
       checkDocumentKind(DocumentType.Rut, 'Formulario del Registro U\u0301nico Tributario 001')
         .result,
     ).toBe('match');
+  });
+
+  it('un texto que no se reconoce (OCR de un escaneo) no se rechaza: va a revisión manual', () => {
+    // Capa OCR típica de CamScanner: el encabezado del RUT sale ilegible.
+    const scannedRut = `Escaneado con CamScanner
+REG1STR0 UN1C0 TR1BUT4R10 F0rmul4ri0 OO1 N1T 900.123.456 FUNDAC10N PEL0S`;
+    for (const text of [scannedRut, PET_PHOTO_PDF]) {
+      const verdict = checkDocumentKind(DocumentType.Rut, text);
+      expect(verdict.result).toBe('unreadable');
+      expect(verdict.message).toContain('revisa a mano');
+    }
+    expect(
+      checkDocumentKind(DocumentType.ExistenceRepresentationCertificate, PET_PHOTO_PDF).result,
+    ).toBe('unreadable');
   });
 
   it('una foto o un escaneo no se rechaza: queda para revisión manual con aviso', () => {

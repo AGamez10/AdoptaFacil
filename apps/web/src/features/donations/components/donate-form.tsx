@@ -30,6 +30,8 @@ export interface DonateFormValues {
   /** Solo sin sesión: términos y autorización de datos aceptados en el
    *  formulario (con sesión ya se aceptaron al registrarse). */
   legalAcceptances?: LegalAcceptanceItem[];
+  /** Solo si recibe una persona natural: el donante aceptó el aviso. */
+  acknowledgedNaturalPersonRecipient?: boolean;
 }
 
 export interface DonateFormProps {
@@ -40,6 +42,12 @@ export interface DonateFormProps {
    *  el formulario pide nombre + correo y los exige antes de habilitar
    *  "Continuar". Con sesión, esos campos ni se muestran (se prellenan aparte). */
   hasSession: boolean;
+  /**
+   * La organización NO está formalizada (rescatista u hogar de paso): el
+   * dinero llega a la persona responsable y no hay certificado tributario. Se
+   * muestra un aviso y "Donar" exige marcar que se leyó (la API lo exige igual).
+   */
+  naturalPersonRecipient?: boolean;
   /**
    * "Donar" llama a `onDonate` directo (sin datos de tarjeta): la página crea
    * la donación. Un rechazo lo comunica la página (toast).
@@ -62,6 +70,7 @@ export function DonateForm({
   organizationName,
   submitting = false,
   hasSession,
+  naturalPersonRecipient = false,
   onDonate,
 }: DonateFormProps) {
   const [amountText, setAmountText] = useState('');
@@ -69,6 +78,7 @@ export function DonateForm({
   const [guestName, setGuestName] = useState('');
   const [guestEmail, setGuestEmail] = useState('');
   const [consents, setConsents] = useState<ConsentState>({});
+  const [naturalPersonAck, setNaturalPersonAck] = useState(false);
 
   const amount = Number.parseInt(amountText, 10);
   const preview = safeBuildDonationBreakdown(amount);
@@ -78,7 +88,9 @@ export function DonateForm({
     !askGuestIdentity || (guestName.trim().length > 0 && EMAIL_LOOKS_VALID.test(guestEmail.trim()));
   // Sin sesión, el invitado acepta términos y tratamiento de datos antes de pagar.
   const legalComplete = hasSession || requiredConsentsGiven('guest', consents);
-  const canContinue = preview !== null && !submitting && guestIdentityComplete && legalComplete;
+  const noticeAccepted = !naturalPersonRecipient || naturalPersonAck;
+  const canContinue =
+    preview !== null && !submitting && guestIdentityComplete && legalComplete && noticeAccepted;
 
   const guestPayer = askGuestIdentity
     ? { fullName: guestName.trim(), email: guestEmail.trim() }
@@ -202,9 +214,54 @@ export function DonateForm({
         />
       )}
 
+      {naturalPersonRecipient && (
+        <div
+          className="flex flex-col gap-3 rounded-md border border-border bg-muted/40 p-4 text-sm"
+          role="note"
+          aria-labelledby="donation-informal-title"
+          data-testid="donation-informal-notice"
+        >
+          <p id="donation-informal-title" className="font-semibold text-foreground">
+            {organizationName} aún no está formalizada
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+            <li>
+              Es un rescatista u hogar de paso sin personería jurídica. Tu aporte llega directo a la
+              cuenta de Mercado Pago de la persona responsable, no a una fundación ni a una empresa.
+            </li>
+            <li>
+              Recibirás un comprobante de pago. No es un certificado de donación y no sirve para
+              descontar impuestos.
+            </li>
+            <li>
+              AdoptaFácil revisó la cédula de la persona responsable y registra cada aporte, pero no
+              administra el dinero ni garantiza su uso. Revisa su portal y su libro de transparencia
+              antes de donar.
+            </li>
+          </ul>
+          <div className="flex items-start gap-2">
+            <input
+              id="donation-informal-ack"
+              type="checkbox"
+              className="mt-1 h-4 w-4 shrink-0"
+              checked={naturalPersonAck}
+              onChange={(e) => setNaturalPersonAck(e.target.checked)}
+              data-testid="donation-informal-ack"
+            />
+            <label htmlFor="donation-informal-ack" className="text-foreground">
+              Entiendo que dono a una persona natural, sin certificado tributario.
+            </label>
+          </div>
+        </div>
+      )}
+
       <p className={styles.hint}>
         Pagarás en la página segura de Mercado Pago, sin dar datos de tarjeta en AdoptaFácil. El
-        dinero llega directo a la cuenta de {organizationName}.
+        dinero llega directo a la cuenta de{' '}
+        {naturalPersonRecipient
+          ? `la persona responsable de ${organizationName}`
+          : organizationName}
+        .
       </p>
 
       <Button
@@ -218,6 +275,7 @@ export function DonateForm({
             anonymous,
             guestPayer,
             legalAcceptances: hasSession ? undefined : acceptancesFrom('guest', consents),
+            ...(naturalPersonRecipient ? { acknowledgedNaturalPersonRecipient: true } : {}),
           }).catch(() => undefined);
         }}
       >

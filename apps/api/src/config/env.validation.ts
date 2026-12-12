@@ -327,6 +327,11 @@ export const envSchema = z.object({
   FEATURE_PAYMENTS: featureFlag(),
   FEATURE_SPONSORSHIPS: featureFlag(),
   FEATURE_DONATION_CERTIFICATES: featureFlag(),
+  // Donaciones únicas a rescatistas y hogares de paso NO formalizados
+  // (decisión del dueño, 2026-12-12). Encendidas por defecto; `off` es el
+  // interruptor de apagado si el abogado o un incidente lo piden: entonces
+  // solo cobran las personas jurídicas, como antes.
+  INFORMAL_DONATIONS: z.enum(['on', 'off']).default('on'),
   FEATURE_COMMUNITY: featureFlag(),
   // Muro de publicaciones de Comunidad, aparte del directorio de servicios.
   FEATURE_COMMUNITY_WALL: featureFlag(),

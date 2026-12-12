@@ -211,10 +211,13 @@ describe('Panel de funciones de la organización', () => {
 
     const panel = await screen.findByTestId('capabilities-panel');
     expect(within(panel).getByText('Constancia de voluntariado')).toBeInTheDocument();
-    // Informal no cobra: el panel no lo promete y dice cuándo se activa.
-    expect(within(panel).queryByText('Recibir donaciones en tu cuenta')).not.toBeInTheDocument();
+    // Informal recibe donaciones (2026-12-12) con cédula aprobada y tope; el
+    // panel lo explica y deja apadrinamientos para Formalizada.
     expect(within(panel).getByTestId('collection-locked-note')).toHaveTextContent(
-      /se activan cuando tu organización sea Formalizada/,
+      /sube su cédula en Documentos/,
+    );
+    expect(within(panel).getByTestId('collection-locked-note')).toHaveTextContent(
+      /Los apadrinamientos, la tienda y el sello "Verificada" se activan al ser Formalizada/,
     );
     expect(
       within(panel).queryByText('Certificado de donación con beneficio tributario'),

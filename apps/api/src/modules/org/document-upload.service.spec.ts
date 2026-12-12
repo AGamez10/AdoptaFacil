@@ -1,7 +1,11 @@
-import { BadRequestException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  BadRequestException,
+  PayloadTooLargeException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import sharp from 'sharp';
-import { DocumentType } from '@adoptafacil/contracts';
+import { DocumentType, LEGAL_DOCUMENT_MAX_FILE_MB } from '@adoptafacil/contracts';
 import type { Env } from '../../config/env.validation';
 import type { PlansService } from '../../core/plans/plans.service';
 import type { TenantContextService } from '../../core/tenant/tenant-context.service';
@@ -106,6 +110,28 @@ describe('DocumentUploadService: subir un documento legal validado en el servido
     expect(result.check.result).toBe('unreadable');
     expect(result.prefill).toBeUndefined();
     expect(reader.extractText).not.toHaveBeenCalled();
+  });
+
+  it('guarda un escaneo con texto OCR que no se reconoce y lo manda a revisión manual', async () => {
+    const { service, documents } = setup('Escaneado con CamScanner REG1STR0 UN1C0 TR1BUT4R10 N1T');
+    const result = await service.upload('user-1', { type: DocumentType.Rut }, file(PDF));
+    expect(result.check.result).toBe('unreadable');
+    expect(result.prefill).toBeUndefined();
+    expect(documents.upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('acepta un escaneo de más de 15 MB y frena solo pasado el tope de documentos', async () => {
+    const { service, documents } = setup(null);
+    const MB = 1024 * 1024;
+    const scan = { buffer: PDF, originalname: 'rut.pdf', size: 30 * MB };
+    await expect(service.upload('user-1', { type: DocumentType.Rut }, scan)).resolves.toMatchObject(
+      { check: { result: 'unreadable' } },
+    );
+    const huge = { ...scan, size: (LEGAL_DOCUMENT_MAX_FILE_MB + 1) * MB };
+    await expect(service.upload('user-1', { type: DocumentType.Rut }, huge)).rejects.toBeInstanceOf(
+      PayloadTooLargeException,
+    );
+    expect(documents.upload).toHaveBeenCalledTimes(1);
   });
 
   it('pide el archivo cuando no viene', async () => {

@@ -179,6 +179,14 @@ export interface CreateDonationInput {
    * autenticada ya los aceptó al registrarse y no los envía.
    */
   legalAcceptances?: LegalAcceptanceItem[];
+  /**
+   * ADDITIVE: el donante leyó y aceptó que la donación llega a una PERSONA
+   * NATURAL (rescatista u hogar de paso no formalizado), sin certificado
+   * tributario. La API lo EXIGE (`true`) cuando la organización no es persona
+   * jurídica (`recipientKind: 'natural_person'`); con una persona jurídica se
+   * ignora. Queda en la auditoría de la donación como prueba del aviso.
+   */
+  acknowledgedNaturalPersonRecipient?: boolean;
 }
 
 /**
@@ -289,7 +297,36 @@ export interface DonationPublicStatus {
 export interface DonationOrganizationAvailability {
   organizationId: string;
   canReceiveDonations: boolean;
+  /**
+   * ADDITIVE: quién recibe el dinero cuando `canReceiveDonations` es `true`.
+   * `natural_person` = rescatista u hogar de paso NO formalizado: el donante
+   * debe ver el aviso y aceptarlo antes de pagar
+   * (`CreateDonationInput.acknowledgedNaturalPersonRecipient`).
+   */
+  recipientKind?: DonationRecipientKind;
 }
+
+// ============================================================================
+// Donaciones a rescatistas y hogares de paso NO formalizados (decisión del
+// dueño, 2026-12-12; revierte la del 2026-11-07 solo para donaciones únicas).
+// Todo el dinero del rescate pasa por AdoptaFácil para que quede auditable,
+// pero con controles: aviso explícito al donante, comprobante simple (nunca
+// certificado), cédula del responsable verificada por la plataforma y un tope
+// mensual. Apadrinamientos, guardería en línea y tienda siguen siendo solo de
+// personas jurídicas. Fundamento: docs/legal/estados-formales-y-funciones.md.
+// ============================================================================
+
+/** Quién recibe el dinero: una persona jurídica o la persona natural responsable. */
+export type DonationRecipientKind = 'legal_entity' | 'natural_person';
+
+/**
+ * Tope de donaciones en línea APROBADAS por mes calendario (hora Colombia)
+ * para una organización no formalizada, en pesos. También es la meta máxima
+ * de una campaña que recibe donaciones de una organización no formalizada.
+ * Control de riesgo (SARLAFT, uso indebido): por encima, que se formalice.
+ * TODO(client): confirmar el valor con abogado y contador.
+ */
+export const INFORMAL_DONATIONS_MONTHLY_CAP_COP = 5_000_000;
 
 // ============================================================================
 // "Quiero donar": directorio público de organizaciones a las que donar
@@ -338,6 +375,8 @@ export interface PublicDonationOrganization {
   verified: boolean;
   /** Puede cobrar una donación en línea ahora (misma regla que `availability`). */
   canReceiveDonations: boolean;
+  /** ADDITIVE: quién recibe el dinero (ver `DonationOrganizationAvailability`). */
+  recipientKind?: DonationRecipientKind;
   signals: DonationDirectorySignals;
 }
 
