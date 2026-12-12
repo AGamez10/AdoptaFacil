@@ -1,4 +1,5 @@
 import {
+  DocumentType,
   FORMALIZATION_SEQUENCE,
   FormalizationState,
   isCapabilityEnabled,
@@ -31,6 +32,9 @@ export interface DirectoryPaymentMode {
   mercadopago: boolean;
   /** Driver distinto de `fake`: sin cobrador no hay cobro. */
   requiresCollector: boolean;
+  /** `INFORMAL_DONATIONS=on`: una organización no formalizada con la cédula
+   *  del responsable aprobada también recibe donaciones (2026-12-12). */
+  informalDonations?: boolean;
 }
 
 /** Ventana de "publica en qué usa las donaciones": un gasto en los últimos 120 días. */
@@ -86,9 +90,13 @@ export function toDirectoryOrganization(
   const reviewAverage =
     reviewCount > 0 && raw.reviewAverage !== null ? Number(raw.reviewAverage) : undefined;
   // Misma regla que `getOrganizationAvailability`: aprobada (ya filtrado en
-  // SQL) + persona jurídica + cobrador según el driver activo.
+  // SQL) + (persona jurídica, o no formalizada con la cédula del responsable
+  // aprobada) + cobrador según el driver activo. El tope mensual solo se
+  // revisa al donar: el directorio no expone cuánto recibe nadie.
   const formal = FORMAL_STATES.has(state);
-  const canReceiveDonations = !formal
+  const informalEligible =
+    !formal && mode.informalDonations !== false && valid.has(DocumentType.LegalRepresentativeId);
+  const canReceiveDonations = !(formal || informalEligible)
     ? false
     : mode.mercadopago
       ? raw.mercadoPagoConnected === true
@@ -104,6 +112,9 @@ export function toDirectoryOrganization(
     donorBenefit: donorBenefitFor(state, rteVigente),
     verified: isCapabilityEnabled(OrganizationCapability.VerifiedBadge, state, rteVigente),
     canReceiveDonations,
+    ...(canReceiveDonations
+      ? { recipientKind: formal ? ('legal_entity' as const) : ('natural_person' as const) }
+      : {}),
     signals: {
       documentsUpToDate: required.length > 0 && required.every((type) => valid.has(type)),
       publishesExpenses:

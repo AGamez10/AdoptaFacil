@@ -205,3 +205,39 @@ describe('DonateForm (guest checkout — no session)', () => {
     });
   });
 });
+
+describe('DonateForm — rescatista NO formalizado (2026-12-12)', () => {
+  it('shows the notice and keeps "Donar" disabled until the donor accepts it', () => {
+    const onDonate = vi.fn().mockResolvedValue(undefined);
+    render(
+      <DonateForm
+        organizationName="Rescate Luna"
+        hasSession
+        naturalPersonRecipient
+        onDonate={onDonate}
+      />,
+    );
+    const notice = screen.getByTestId('donation-informal-notice');
+    expect(notice).toHaveTextContent('Rescate Luna aún no está formalizada');
+    expect(notice).toHaveTextContent('persona responsable');
+    expect(notice).toHaveTextContent('No es un certificado de donación');
+    fireEvent.change(screen.getByPlaceholderText('50000'), { target: { value: '50000' } });
+    const button = screen.getByRole('button', { name: /Donar a Rescate Luna/ });
+    expect(button).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('donation-informal-ack'));
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(onDonate).toHaveBeenCalledWith(
+      expect.objectContaining({ intendedAmount: 50000, acknowledgedNaturalPersonRecipient: true }),
+    );
+  });
+
+  it('a legal person shows no notice and sends no acknowledgement', () => {
+    const onDonate = vi.fn().mockResolvedValue(undefined);
+    render(<DonateForm organizationName="Refugio Patitas" hasSession onDonate={onDonate} />);
+    expect(screen.queryByTestId('donation-informal-notice')).not.toBeInTheDocument();
+    clickDonate();
+    expect(onDonate.mock.calls[0][0]).not.toHaveProperty('acknowledgedNaturalPersonRecipient');
+  });
+});

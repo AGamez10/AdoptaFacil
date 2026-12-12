@@ -29,27 +29,30 @@ describe('matriz estado formal → funciones', () => {
     }
   });
 
-  it('cobrar (donaciones, campañas, apadrinamientos y su comprobante) se habilita desde Formalizada', () => {
-    for (const capability of [
-      C.ReceiveDonations,
-      C.FundraisingCampaigns,
-      C.Sponsorships,
-      C.DonationReceipt,
-    ]) {
-      expect(isCapabilityEnabled(capability, S.Informal, false)).toBe(false);
-      expect(isCapabilityEnabled(capability, S.EnProceso, false)).toBe(false);
-      expect(isCapabilityEnabled(capability, S.Formalizada, false)).toBe(true);
-      expect(isCapabilityEnabled(capability, S.ESAL, false)).toBe(true);
+  it('donaciones únicas, campañas y su comprobante: también sin formalizar (2026-12-12)', () => {
+    for (const capability of [C.ReceiveDonations, C.FundraisingCampaigns, C.DonationReceipt]) {
+      for (const state of [S.Informal, S.EnProceso, S.Formalizada, S.ESAL]) {
+        expect(isCapabilityEnabled(capability, state, false)).toBe(true);
+      }
       expect(isCapabilityEnabled(capability, S.ESAL_RTE, true)).toBe(true);
     }
   });
 
-  it('En proceso ve que al formalizarse desbloquea los cobros', () => {
+  it('apadrinamientos y tienda siguen siendo solo de personas jurídicas', () => {
+    for (const capability of [C.Sponsorships, C.MarketplaceSales]) {
+      expect(isCapabilityEnabled(capability, S.Informal, false)).toBe(false);
+      expect(isCapabilityEnabled(capability, S.EnProceso, false)).toBe(false);
+      expect(isCapabilityEnabled(capability, S.Formalizada, false)).toBe(true);
+    }
+  });
+
+  it('En proceso ve que al formalizarse desbloquea apadrinamientos y el sello', () => {
     const next = computeOrganizationCapabilities(S.EnProceso, false).next;
     expect(next?.state).toBe(S.Formalizada);
     expect(next?.unlocks).toEqual(
-      expect.arrayContaining([C.ReceiveDonations, C.FundraisingCampaigns, C.Sponsorships]),
+      expect.arrayContaining([C.Sponsorships, C.MarketplaceSales, C.VerifiedBadge]),
     );
+    expect(next?.unlocks).not.toContain(C.ReceiveDonations);
   });
 
   it('una ESAL con RTE vencido se trata como ESAL', () => {
