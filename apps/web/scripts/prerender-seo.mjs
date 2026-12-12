@@ -314,6 +314,8 @@ function buildPages(animals, organizations = [], campaignList = []) {
           areaServed: 'CO',
           availableLanguage: 'es',
         },
+        // Igual que organizationLd() en src/seo/seo.ts (ciudad: TODO(client)).
+        address: { '@type': 'PostalAddress', addressCountry: 'CO' },
         areaServed: { '@type': 'Country', name: 'Colombia' },
       },
       {
@@ -382,6 +384,16 @@ function buildPages(animals, organizations = [], campaignList = []) {
           [SPECIES_PLURAL[a.species], buildAdoptPath(a.species)],
           [a.name, path],
         ]),
+        // La organización que lo entrega, con su ciudad (señal local de la ficha).
+        ...(a.organization?.name
+          ? [
+              shelterLd(
+                { name: a.organization.name, location: { city } },
+                `/o/${encodeURIComponent(a.organization.slug)}`,
+                abs,
+              ),
+            ]
+          : []),
       ],
       heading: a.name,
       text: animalDescription(a, a.organization?.name, city),

@@ -9,8 +9,9 @@ import {
   parseAnimalUrlSegment,
   publicAnimalPath,
   SPECIES_PLURAL,
+  shelterLd,
 } from '../../../seo/page-meta.js';
-import { breadcrumbLd, useSeo } from '../../../seo/seo';
+import { absoluteUrl, breadcrumbLd, useSeo } from '../../../seo/seo';
 import { PublicFooter, PublicNavbar } from '../../../shell/layout';
 import { brandTokensToStyle } from '../../../shell/theme';
 import { AnimalSpotlightCard } from '../../catalog/components/animal-spotlight-card';
@@ -207,6 +208,16 @@ export function PublicAnimalDetailPage() {
             { name: SPECIES_PLURAL[animal.species], path: buildAdoptPath(animal.species) },
             { name: animal.name, path: publicAnimalPath(slug ?? '', animal) },
           ]),
+          // La organización que lo entrega, con su ciudad (señal local de la ficha).
+          ...(slug && orgName
+            ? [
+                shelterLd(
+                  { name: orgName, location: { city, department: org?.location?.department } },
+                  `/o/${encodeURIComponent(slug)}`,
+                  absoluteUrl,
+                ),
+              ]
+            : []),
         ]
       : [],
   });
