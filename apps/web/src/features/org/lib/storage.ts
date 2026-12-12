@@ -13,6 +13,9 @@ import type { ApiClient } from '../../../shell/api';
 /** MB ceiling — coherent with the backend STORAGE_MAX_FILE_MB default (T-108). */
 export const MAX_UPLOAD_MB = 15;
 
+/** Tope de los documentos legales: el mismo que valida la API. */
+export { LEGAL_DOCUMENT_MAX_FILE_MB } from '@adoptafacil/contracts';
+
 /** Legal documents accept PDF or images. */
 export const DOCUMENT_ACCEPT = [
   'application/pdf',

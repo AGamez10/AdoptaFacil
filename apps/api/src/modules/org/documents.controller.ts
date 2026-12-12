@@ -31,7 +31,7 @@ import { DocumentUploadService, type UploadedDocumentFile } from './document-upl
 import { uploadDocumentFileSchema, uploadDocumentSchema } from './documents.schemas';
 
 /** Tope duro del multipart (antes de leerlo entero en memoria); el límite fino
- *  es STORAGE_MAX_FILE_MB, que valida el servicio con su mensaje. */
+ *  es LEGAL_DOCUMENT_MAX_FILE_MB, que valida el servicio con su mensaje. */
 const DOCUMENT_MULTIPART_LIMIT_BYTES = 100 * 1024 * 1024;
 
 /**
