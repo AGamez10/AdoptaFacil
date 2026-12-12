@@ -590,8 +590,12 @@ export type DocumentKindVerdict =
 /**
  * Compara el tipo que eligió la organización con lo que dice el texto del PDF.
  * `text === null` es una foto o un escaneo: no se puede afirmar nada y lo revisa
- * una persona. Solo un archivo LEGIBLE que claramente no es lo pedido da
- * `mismatch` (y la API lo rechaza), para no frenar a nadie por un falso positivo.
+ * una persona. Solo se rechaza (`mismatch`) cuando el texto se reconoce como
+ * OTRO documento conocido (el certificado de Cámara en la tarjeta del RUT). Si
+ * el texto no se reconoce como nada, también va a revisión humana: un escaneo
+ * de celular (CamScanner, un compresor de PDF) trae una capa de texto OCR
+ * imperfecta que no dice "Registro Único Tributario" aunque el papel sí lo diga,
+ * y rechazarlo hace que la organización abandone el registro.
  * TODO(client): calibrar los patrones con 10-20 documentos reales del piloto.
  */
 export function checkDocumentKind(type: DocumentType, text: string | null): DocumentKindVerdict {
@@ -623,10 +627,13 @@ export function checkDocumentKind(type: DocumentType, text: string | null): Docu
     };
   }
   const looksLike = detectKind(text) ?? undefined;
-  const hint =
-    looksLike && looksLike !== type
-      ? ` Parece ${KIND_NAMES[looksLike]}: súbelo en su propia tarjeta.`
-      : '';
+  if (!looksLike || looksLike === type) {
+    return {
+      result: 'unreadable',
+      message: `Recibimos tu archivo, pero no pudimos confirmar solos que sea ${KIND_NAMES[type]} (pasa con los escaneos): el equipo lo revisa a mano y puede tardar más. Si tienes el PDF original que descargas de la DIAN o de la Cámara, súbelo y lo validamos al instante.`,
+    };
+  }
+  const hint = ` Parece ${KIND_NAMES[looksLike]}: súbelo en su propia tarjeta.`;
   const where =
     type === DocumentType.Rut
       ? ' Descárgalo en el portal de la DIAN (MUISCA), opción "Copia del RUT".'
@@ -636,6 +643,6 @@ export function checkDocumentKind(type: DocumentType, text: string | null): Docu
   return {
     result: 'mismatch',
     message: `Este archivo no parece ${KIND_NAMES[type]}, así que no lo guardamos.${hint}${where}`,
-    ...(looksLike ? { looksLike } : {}),
+    looksLike,
   };
 }
