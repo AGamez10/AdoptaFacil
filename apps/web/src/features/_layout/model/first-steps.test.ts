@@ -48,4 +48,36 @@ describe('deriveFirstSteps', () => {
     });
     expect(profile.done).toBe(false);
   });
+
+  it('sin formalizar: la cédula de la persona responsable es un paso antes de conectar cobros', () => {
+    const base = {
+      summary: EMPTY,
+      profile: null,
+      payments: 'pending' as const,
+      paymentsHref: '/organizacion?tab=pagos',
+      responsibleIdHref: '/organizacion/documentos?subir=legal_representative_id',
+    };
+    const needed = deriveFirstSteps({ ...base, responsibleId: 'needed' });
+    expect(needed.map((s) => s.key)).toEqual([
+      'profile',
+      'documents',
+      'animal',
+      'responsible_id',
+      'payments',
+    ]);
+    const step = needed.find((s) => s.key === 'responsible_id');
+    expect(step).toMatchObject({
+      done: false,
+      href: '/organizacion/documentos?subir=legal_representative_id',
+    });
+    expect(
+      deriveFirstSteps({ ...base, responsibleId: 'approved' }).find(
+        (s) => s.key === 'responsible_id',
+      )?.done,
+    ).toBe(true);
+    // Persona jurídica: no hay paso de cédula.
+    expect(deriveFirstSteps({ ...base, responsibleId: null }).map((s) => s.key)).not.toContain(
+      'responsible_id',
+    );
+  });
 });
