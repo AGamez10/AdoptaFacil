@@ -1,7 +1,7 @@
 import type { Organization, OrganizationDashboardSummary } from '@adoptafacil/contracts';
 
 export interface FirstStep {
-  key: 'profile' | 'documents' | 'animal' | 'payments';
+  key: 'profile' | 'documents' | 'animal' | 'responsible_id' | 'payments';
   title: string;
   description: string;
   href: string;
@@ -17,6 +17,14 @@ export interface FirstStepsInput {
   payments: 'connected' | 'pending' | null;
   /** A dónde se conectan los cobros. */
   paymentsHref: string;
+  /**
+   * Organización sin formalizar (2026-12-12): sus donaciones se activan con la
+   * cédula de la persona responsable aprobada. `needed` = aún no está
+   * aprobada; `approved` = ya; `null` = no aplica (persona jurídica o sin dato).
+   */
+  responsibleId?: 'needed' | 'approved' | null;
+  /** A dónde se sube la cédula. */
+  responsibleIdHref?: string;
 }
 
 /**
@@ -58,11 +66,24 @@ export function deriveFirstSteps(input: FirstStepsInput): FirstStep[] {
       done: summary.animalsActive > 0,
     },
   ];
+  if (payments && input.responsibleId) {
+    steps.push({
+      key: 'responsible_id',
+      title: 'Sube la cédula de la persona responsable',
+      description:
+        'Tu organización aún no está formalizada: con esta cédula aprobada se activan tus donaciones en línea.',
+      href: input.responsibleIdHref ?? '/organizacion/documentos',
+      linkLabel: 'Subir cédula',
+      done: input.responsibleId === 'approved',
+    });
+  }
   if (payments) {
     steps.push({
       key: 'payments',
       title: 'Conecta cómo recibir donaciones',
-      description: 'El dinero llega directo a la cuenta de tu organización.',
+      description: input.responsibleId
+        ? 'El dinero llega directo a la cuenta de Mercado Pago de la persona responsable.'
+        : 'El dinero llega directo a la cuenta de tu organización.',
       href: paymentsHref,
       linkLabel: 'Conectar cobros',
       done: payments === 'connected',

@@ -3,8 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 import {
   DocumentStatus,
   DocumentType,
+  FormalizationState,
   Role,
   type DocumentPrefill,
+  type FormalizationStatus,
   type Organization,
   type OrganizationDocument,
   type UploadOrganizationDocumentFileResult,
@@ -116,6 +118,34 @@ function formatCO(iso?: string): string {
   return iso ? new Date(iso).toLocaleString('es-CO', { timeZone: 'America/Bogota' }) : '—';
 }
 
+/**
+ * Informal y En proceso (rescatista u hogar de paso): la "cédula del
+ * representante legal" es la de la PERSONA RESPONSABLE, y es lo que activa las
+ * donaciones en línea (decisión del dueño, 2026-12-12). Se nombra así y va
+ * primero, con su propio paso guiado.
+ */
+const RESPONSIBLE_ID_LABEL = 'Cédula de la persona responsable';
+
+function isNotFormalized(state: FormalizationState | null): boolean {
+  return state === FormalizationState.Informal || state === FormalizationState.EnProceso;
+}
+
+/** Lo que falta con la cédula del responsable para activar donaciones. */
+function responsibleIdStep(
+  doc: OrganizationDocument | undefined,
+): 'upload' | 'fix' | 'in_review' | 'done' {
+  if (!doc) return 'upload';
+  switch (doc.status) {
+    case DocumentStatus.Approved:
+      return 'done';
+    case DocumentStatus.Pending:
+    case DocumentStatus.UnderReview:
+      return 'in_review';
+    default:
+      return 'fix';
+  }
+}
+
 /** The first REAL document type still blocking the next verification level —
  *  `blockedBy` can also contain a `formalization:<state>` sentinel (a
  *  non-document gate, see `verification.ts`), which this filters out. `undefined`
@@ -166,6 +196,7 @@ export function OrgDocumentsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [prefill, setPrefill] = useState<DocumentPrefill | null>(null);
   const [reading, setReading] = useState<string | null>(null);
+  const [formalState, setFormalState] = useState<FormalizationState | null>(null);
 
   const load = async (): Promise<void> => {
     const [docs, level] = await Promise.all([
@@ -192,6 +223,19 @@ export function OrgDocumentsPage() {
         if (active) setLoading(false);
       }
     })();
+    return () => {
+      active = false;
+    };
+  }, [client]);
+
+  // Estado formal: solo cambia cómo se nombra y se guía la cédula. Si no se
+  // puede leer, la página se ve como antes.
+  useEffect(() => {
+    let active = true;
+    client
+      .request<FormalizationStatus>('/org/formalization')
+      .then((status) => active && setFormalState(status?.state ?? null))
+      .catch(() => active && setFormalState(null));
     return () => {
       active = false;
     };
@@ -346,6 +390,21 @@ export function OrgDocumentsPage() {
   };
 
   const byType = latestByType(documents);
+  const notFormalized = isNotFormalized(formalState);
+  const labelFor = (type: DocumentType): string =>
+    notFormalized && type === DocumentType.LegalRepresentativeId
+      ? RESPONSIBLE_ID_LABEL
+      : TYPE_LABELS[type];
+  const idStep = notFormalized
+    ? responsibleIdStep(byType[DocumentType.LegalRepresentativeId])
+    : 'done';
+  // Sin formalizar, la cédula del responsable va primero en la grilla.
+  const docTypes = notFormalized
+    ? [
+        DocumentType.LegalRepresentativeId,
+        ...DOC_TYPES.filter((t) => t !== DocumentType.LegalRepresentativeId),
+      ]
+    : DOC_TYPES;
   const showFriendlyVerificationHint =
     verification !== null && verification.level === 0 && documents.length === 0;
   const nextDocType = verification ? nextRequiredDocumentType(verification.blockedBy) : undefined;
@@ -360,6 +419,37 @@ export function OrgDocumentsPage() {
       {loading && <Skeleton className="h-64 w-full" />}
       {!loading && (
         <div className="space-y-6">
+          {idStep !== 'done' && (
+            <Card data-testid="responsible-id-step">
+              <CardContent className="pt-6">
+                <div className={styles['next-step']}>
+                  <div>
+                    <p className={styles['next-step__title']}>
+                      {idStep === 'in_review'
+                        ? 'Estamos revisando la cédula de la persona responsable'
+                        : idStep === 'fix'
+                          ? 'Siguiente paso: corrige la cédula de la persona responsable'
+                          : 'Siguiente paso: sube la cédula de la persona responsable'}
+                    </p>
+                    <p className={styles['next-step__description']}>
+                      {idStep === 'in_review'
+                        ? 'Cuando la aprobemos, se activan tus donaciones en línea. Te avisamos por correo.'
+                        : 'Como tu organización aún no está formalizada, las donaciones llegan a la cuenta de Mercado Pago de la persona responsable. Con su cédula aprobada se activan; no necesitas RUT ni Cámara de Comercio para esto.'}
+                    </p>
+                  </div>
+                  {canManage && idStep !== 'in_review' && (
+                    <Button
+                      size="sm"
+                      onClick={() => openUpload(DocumentType.LegalRepresentativeId)}
+                      data-testid="responsible-id-upload"
+                    >
+                      {idStep === 'fix' ? 'Subir de nuevo' : 'Subir cédula'}
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
           {verification && (
             <Card>
               <CardHeader>
@@ -388,7 +478,7 @@ export function OrgDocumentsPage() {
                       <p className={styles['verification-hint']}>
                         Para el nivel {verification.nextLevel} faltan (o están vencidos):{' '}
                         {verification.blockedBy
-                          .map((t) => TYPE_LABELS[t as DocumentType] ?? t)
+                          .map((t) => (t in TYPE_LABELS ? labelFor(t as DocumentType) : t))
                           .join(', ')}
                         .
                       </p>
@@ -401,11 +491,12 @@ export function OrgDocumentsPage() {
                     hardcodeado. Ausente cuando lo único bloqueando es un piso de
                     formalización (sin documento concreto que subir aquí) o cuando
                     no hay nada bloqueando. */}
-                {nextDocType && canManage && (
+                {/* Un solo "Siguiente paso" a la vez: sin formalizar, primero la cédula. */}
+                {nextDocType && canManage && idStep === 'done' && (
                   <div className={styles['next-step']}>
                     <div>
                       <p className={styles['next-step__title']}>
-                        Siguiente paso: sube {TYPE_LABELS[nextDocType]}
+                        Siguiente paso: sube {labelFor(nextDocType)}
                       </p>
                       <p className={styles['next-step__description']}>
                         {remainingDocCount > 1
@@ -423,7 +514,7 @@ export function OrgDocumentsPage() {
           )}
 
           <div className={styles['doc-grid']}>
-            {DOC_TYPES.map((type) => {
+            {docTypes.map((type) => {
               const doc = byType[type];
               return (
                 <Card
@@ -436,7 +527,7 @@ export function OrgDocumentsPage() {
                         type={type}
                         className={cn('h-6 w-6', styles['doc-card__icon'])}
                       />
-                      <span className={styles['doc-card__label']}>{TYPE_LABELS[type]}</span>
+                      <span className={styles['doc-card__label']}>{labelFor(type)}</span>
                     </div>
 
                     {doc ? (
@@ -512,7 +603,7 @@ export function OrgDocumentsPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {uploadType ? `Subir ${TYPE_LABELS[uploadType]}` : 'Subir documento'}
+              {uploadType ? `Subir ${labelFor(uploadType)}` : 'Subir documento'}
             </DialogTitle>
             <DialogDescription>
               El tipo de documento ya está seleccionado. Arrastra tu archivo aquí o haz clic para
@@ -556,7 +647,7 @@ export function OrgDocumentsPage() {
       </Dialog>
       <PrivateFileViewer
         storageRef={viewing?.storageRef ?? null}
-        title={viewing ? `${TYPE_LABELS[viewing.type]} · v${viewing.version}` : ''}
+        title={viewing ? `${labelFor(viewing.type)} · v${viewing.version}` : ''}
         onClose={() => setViewing(null)}
       />
       <Dialog open={prefill !== null} onOpenChange={(open) => !open && setPrefill(null)}>

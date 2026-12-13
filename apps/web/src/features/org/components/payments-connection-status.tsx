@@ -15,6 +15,9 @@ import { onlinePaymentsEnabled } from '../../payments/lib/payment-provider';
 /** ADR-PAG-003: se conecta desde la pestaña "Medios de pago", sin asistente. */
 export const MERCADOPAGO_CONNECT_HREF = '/organizacion?tab=pagos';
 
+/** Abre directo la subida de la cédula de la persona responsable en Documentos. */
+export const RESPONSIBLE_ID_UPLOAD_HREF = '/organizacion/documentos?subir=legal_representative_id';
+
 export interface PaymentsPendingStatusProps {
   /** El botón de siguiente paso (un enlace o un botón, según dónde se muestre). */
   action: ReactNode;
@@ -68,7 +71,7 @@ const BLOCKED_COPY: Record<
   identity_unverified: {
     text: () =>
       'Tu cuenta está conectada. Como tu organización aún no está formalizada, sube la cédula de la persona responsable en Documentos: cuando la aprobemos, empiezas a recibir donaciones.',
-    to: '/organizacion/documentos',
+    to: RESPONSIBLE_ID_UPLOAD_HREF,
     cta: 'Subir la cédula',
   },
   not_formal: {

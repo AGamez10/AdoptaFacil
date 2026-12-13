@@ -2,12 +2,25 @@ import { useEffect, useState } from 'react';
 import {
   FormalizationState,
   INFORMAL_DONATIONS_MONTHLY_CAP_COP,
+  Role,
   type CapabilityDecision,
   type OrganizationCapabilities,
 } from '@adoptafacil/contracts';
-import { Badge, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@adoptafacil/ui';
+import { Link } from 'react-router-dom';
+import {
+  Badge,
+  buttonVariants,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  cn,
+  Skeleton,
+} from '@adoptafacil/ui';
 import { useApiClient } from '../../../shell/api';
+import { useSession } from '../../../shell/auth';
 import { CAPABILITY_NAMES, DOCUMENT_NAMES, STATE_NAMES } from './legal-labels';
+import { RESPONSIBLE_ID_UPLOAD_HREF } from './payments-connection-status';
 import styles from './capabilities-panel.module.scss';
 
 const formatPesos = (pesos: number) =>
@@ -31,6 +44,8 @@ const EFFECT_LABEL: Record<CapabilityDecision['legalEffect'], string | null> = {
  */
 export function CapabilitiesPanel({ refreshKey = 0 }: { refreshKey?: number }) {
   const client = useApiClient();
+  const { hasAnyRole } = useSession();
+  const canUpload = hasAnyRole(Role.Owner, Role.Administrator);
   const [data, setData] = useState<OrganizationCapabilities | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -121,6 +136,15 @@ export function CapabilitiesPanel({ refreshKey = 0 }: { refreshKey?: number }) {
             pueden tener una meta mayor. Los apadrinamientos, la tienda y el sello
             &quot;Verificada&quot; se activan al ser Formalizada.
           </p>
+        )}
+        {informal && canUpload && (
+          <Link
+            to={RESPONSIBLE_ID_UPLOAD_HREF}
+            className={cn(buttonVariants({ size: 'sm' }))}
+            data-testid="responsible-id-upload-link"
+          >
+            Subir la cédula de la persona responsable
+          </Link>
         )}
 
         {informal && <HowToFormalize />}

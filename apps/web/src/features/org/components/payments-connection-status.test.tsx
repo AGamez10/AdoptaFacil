@@ -44,7 +44,7 @@ describe('PaymentsActiveStatus: "Cobros activos" solo si de verdad cobra', () =>
     expect(screen.getByTestId('payments-blocked-status')).toHaveTextContent('Cobros en pausa');
     expect(screen.getByRole('link', { name: 'Subir la cédula' })).toHaveAttribute(
       'href',
-      '/organizacion/documentos',
+      '/organizacion/documentos?subir=legal_representative_id',
     );
   });
 
