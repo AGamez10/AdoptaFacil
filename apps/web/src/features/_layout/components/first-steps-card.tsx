@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Role, type Organization, type OrganizationDashboardSummary } from '@adoptafacil/contracts';
+import {
+  Role,
+  type MercadoPagoConnectStatusView,
+  type Organization,
+  type OrganizationDashboardSummary,
+} from '@adoptafacil/contracts';
 import {
   Button,
   Card,
@@ -13,7 +18,10 @@ import {
 import { useApiClient } from '../../../shell/api';
 import { useSession } from '../../../shell/auth';
 import { useFeature } from '../../../shell/capabilities';
-import { MERCADOPAGO_CONNECT_HREF } from '../../org/components/payments-connection-status';
+import {
+  MERCADOPAGO_CONNECT_HREF,
+  RESPONSIBLE_ID_UPLOAD_HREF,
+} from '../../org/components/payments-connection-status';
 import { onlinePaymentsEnabled } from '../../payments/lib/payment-provider';
 import { deriveFirstSteps } from '../model/first-steps';
 
@@ -47,6 +55,7 @@ export function FirstStepsCard({ summary }: { summary: OrganizationDashboardSumm
   const [payments, setPayments] = useState<'connected' | 'pending' | null | undefined>(
     checksPayments ? undefined : null,
   );
+  const [responsibleId, setResponsibleId] = useState<'needed' | 'approved' | null>(null);
 
   useEffect(() => {
     if (!canManage || hidden) return undefined;
@@ -64,8 +73,20 @@ export function FirstStepsCard({ summary }: { summary: OrganizationDashboardSumm
     if (!checksPayments || hidden) return undefined;
     let active = true;
     client
-      .request<{ connected?: boolean }>('/org/mercadopago/status')
-      .then((data) => active && setPayments(data?.connected ? 'connected' : 'pending'))
+      .request<MercadoPagoConnectStatusView>('/org/mercadopago/status')
+      .then((data) => {
+        if (!active) return;
+        setPayments(data?.connected ? 'connected' : 'pending');
+        // Sin formalizar: la cédula del responsable es un paso propio.
+        const donations = data?.donations;
+        setResponsibleId(
+          donations?.blockedBy === 'identity_unverified'
+            ? 'needed'
+            : donations?.recipientKind === 'natural_person'
+              ? 'approved'
+              : null,
+        );
+      })
       // Si el estado no se puede consultar, el paso no se muestra (nunca un error aquí).
       .catch(() => active && setPayments(null));
     return () => {
@@ -80,6 +101,8 @@ export function FirstStepsCard({ summary }: { summary: OrganizationDashboardSumm
     profile,
     payments,
     paymentsHref: MERCADOPAGO_CONNECT_HREF,
+    responsibleId,
+    responsibleIdHref: RESPONSIBLE_ID_UPLOAD_HREF,
   });
   const doneCount = steps.filter((step) => step.done).length;
   if (doneCount === steps.length) return null;

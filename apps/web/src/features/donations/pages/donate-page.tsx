@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { isMercadoPagoCheckoutUrl, type Donation } from '@adoptafacil/contracts';
 import { Button, buttonVariants, cn, EmptyState, Skeleton, useToast } from '@adoptafacil/ui';
-import { useApiClient } from '../../../shell/api';
+import { ApiError, useApiClient } from '../../../shell/api';
 import { isProfileGateCancelled, useProfileGate } from '../../auth/components/profile-gate';
 import { useSession } from '../../../shell/auth';
 import { PublicFooter, PublicNavbar } from '../../../shell/layout';
@@ -105,6 +105,9 @@ export function DonatePage() {
   const [availability, setAvailability] = useState<
     'loading' | 'connected' | 'not-connected' | 'error'
   >('loading');
+  // Rescatista u hogar de paso NO formalizado (2026-12-12): el dinero llega a
+  // la persona responsable. El donante lo ve y lo acepta antes de pagar.
+  const [naturalPersonRecipient, setNaturalPersonRecipient] = useState(false);
   const targetOrganizationId = target?.organizationId;
   // Nivel, sello de beneficio y señales de la organización elegida (mismo
   // directorio público, en caché). Solo presentación: si falla, no se muestra.
@@ -122,7 +125,9 @@ export function DonatePage() {
     setAvailability('loading');
     fetchOrganizationDonationAvailability(targetOrganizationId)
       .then((result) => {
-        if (active) setAvailability(result.canReceiveDonations ? 'connected' : 'not-connected');
+        if (!active) return;
+        setAvailability(result.canReceiveDonations ? 'connected' : 'not-connected');
+        setNaturalPersonRecipient(result.recipientKind === 'natural_person');
       })
       .catch(() => {
         if (active) setAvailability('error');
@@ -151,6 +156,7 @@ export function DonatePage() {
     anonymous,
     guestPayer,
     legalAcceptances,
+    acknowledgedNaturalPersonRecipient,
   }: DonateFormValues): Promise<void> => {
     setSubmitting(true);
     try {
@@ -174,6 +180,10 @@ export function DonatePage() {
               : guestPayer,
             // Invitado: prueba de su aceptación de términos y datos (Ley 1581).
             legalAcceptances,
+            // Aviso "recibe una persona natural" aceptado (solo si aplica).
+            ...(acknowledgedNaturalPersonRecipient
+              ? { acknowledgedNaturalPersonRecipient: true }
+              : {}),
             // Idempotencia: el servidor deduplica por (org, key); una clave por intento.
             idempotencyKey,
           }),
@@ -209,9 +219,12 @@ export function DonatePage() {
     } catch (error) {
       // Cerró la ventana de datos sin guardar: no se envió nada.
       if (isProfileGateCancelled(error)) return;
+      // 409 trae un motivo claro y seguro para el donante (p. ej. el tope
+      // mensual de un rescatista no formalizado); lo demás, mensaje genérico.
+      const conflict = ApiError.is(error) && error.status === 409 ? error.message : undefined;
       toast({
         title: 'No se pudo procesar la donación',
-        description: 'Inténtalo de nuevo en un momento.',
+        description: conflict ?? 'Inténtalo de nuevo en un momento.',
         variant: 'destructive',
       });
       // Re-throw so the caller knows the donation failed (DonateForm swallows
@@ -252,8 +265,9 @@ export function DonatePage() {
                   : `Dona a ${target.organizationName}`}
               </h1>
               <p className={styles.lead}>
-                Tú eliges el monto y pagas en Mercado Pago. AdoptaFácil no cobra comisión: el dinero
-                llega completo a la cuenta de {target.organizationName}.
+                {naturalPersonRecipient
+                  ? `Tú eliges el monto y pagas en Mercado Pago. AdoptaFácil no cobra comisión: el dinero llega completo a la cuenta de la persona responsable de ${target.organizationName}.`
+                  : `Tú eliges el monto y pagas en Mercado Pago. AdoptaFácil no cobra comisión: el dinero llega completo a la cuenta de ${target.organizationName}.`}
               </p>
             </header>
 
@@ -442,6 +456,7 @@ export function DonatePage() {
                   organizationName={target.organizationName}
                   submitting={submitting}
                   hasSession={hasSession}
+                  naturalPersonRecipient={naturalPersonRecipient}
                   onDonate={donate}
                 />
               )}

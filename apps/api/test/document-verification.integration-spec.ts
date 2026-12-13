@@ -208,9 +208,12 @@ describe('Document verification + capabilities (M01)', () => {
 
     const informal = await get();
     expect(informal.body.state).toBe('informal');
-    // Regla del dueño (2026-11-07): Informal no cobra; se activa al ser Formalizada.
-    expect(enabled(informal.body)).not.toContain('receive_donations');
-    expect(enabled(informal.body)).not.toContain('donation_receipt');
+    // Regla del dueño (2026-12-12): Informal recibe donaciones únicas con
+    // comprobante (con cédula del responsable aprobada y tope mensual, que
+    // exige la API al donar); los apadrinamientos siguen desde Formalizada.
+    expect(enabled(informal.body)).toContain('receive_donations');
+    expect(enabled(informal.body)).toContain('donation_receipt');
+    expect(enabled(informal.body)).not.toContain('sponsorships');
     expect(enabled(informal.body)).not.toContain('donation_tax_certificate');
     expect(informal.body.next.state).toBe('en_proceso');
 

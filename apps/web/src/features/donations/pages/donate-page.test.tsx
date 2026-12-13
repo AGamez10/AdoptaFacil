@@ -619,6 +619,31 @@ describe('DonatePage — organización que aún no recibe donaciones en línea',
     expect(within(notice).getByRole('button', { name: 'Compartir su portal' })).toBeInTheDocument();
   });
 
+  it('rescatista no formalizado: dice que recibe la persona responsable y exige aceptar el aviso', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: { get: () => null },
+          json: async () =>
+            String(input).includes('/availability')
+              ? { canReceiveDonations: true, recipientKind: 'natural_person' }
+              : [],
+        }),
+      ),
+    );
+    renderShell({ route, ...personSession() });
+
+    expect(await screen.findByTestId('donation-informal-notice')).toBeInTheDocument();
+    expect(
+      screen.getByText(/llega completo a la cuenta de la persona responsable de Refugio Patitas/),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('50000'), { target: { value: '50000' } });
+    expect(screen.getByRole('button', { name: /Donar a Refugio Patitas/ })).toBeDisabled();
+  });
+
   it('shows a verification error (and NO form) when availability cannot be checked', async () => {
     vi.stubGlobal(
       'fetch',

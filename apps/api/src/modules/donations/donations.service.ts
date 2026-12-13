@@ -150,6 +150,8 @@ export class DonationsService {
   private readonly requiresCollector: boolean;
   /** ADR-PAG-003: Mercado Pago driver ⇒ the collector is the org's OAuth grant. */
   private readonly mercadopago: boolean;
+  /** `INFORMAL_DONATIONS=on` (default): non-formalized orgs may collect donations. */
+  private readonly informalDonations: boolean;
 
   private readonly collectionEligibility: OrganizationCollectionEligibilityService;
 
@@ -169,12 +171,13 @@ export class DonationsService {
     @Optional() private readonly custodyPayments?: CustodyOnlinePaymentsService,
   ) {
     this.webBaseUrl = config.get('WEB_BASE_URL', { infer: true });
-    this.collectionEligibility = new OrganizationCollectionEligibilityService(prisma);
+    this.collectionEligibility = new OrganizationCollectionEligibilityService(prisma, config);
     this.certificatesEnabled =
       config.get('FEATURE_DONATION_CERTIFICATES', { infer: true }) === true;
     const driver = config.get('PAYMENT_DRIVER', { infer: true });
     this.requiresCollector = driver !== 'fake';
     this.mercadopago = driver === 'mercadopago';
+    this.informalDonations = config.get('INFORMAL_DONATIONS', { infer: true }) !== 'off';
   }
 
   private requireOrgId(): string {
@@ -256,13 +259,29 @@ export class DonationsService {
     // P1-2: only an APPROVED organization collects. Suspending an organization
     // is the platform's only lever against fraud (the money goes straight to
     // its own account), so a suspended, rejected or unreviewed one never does.
-    if (!(await this.isApprovedOrganization(input.organizationId))) {
+    // Owner's decision 2026-12-12: a NON-formalized one (informal rescuer,
+    // foster home) collects too, once the platform approved the ID of the
+    // responsible person, under a monthly cap and with the donor's explicit
+    // acknowledgement that the money goes to a natural person.
+    const eligibility = await this.collectionEligibility.donationEligibility(input.organizationId);
+    if (!eligibility.allowed) {
       throw new ConflictException(
         'Las donaciones en línea no están disponibles por ahora para esta organización.',
       );
     }
+    const naturalPerson = eligibility.recipientKind === 'natural_person';
+    if (naturalPerson && input.acknowledgedNaturalPersonRecipient !== true) {
+      throw new BadRequestException({
+        code: 'NATURAL_PERSON_ACK_REQUIRED',
+        message:
+          'Esta organización no está formalizada: confirma que leíste el aviso antes de donar.',
+      });
+    }
 
     await this.assertConceptOfOrganization(input.organizationId, concept);
+    if (naturalPerson) {
+      await this.assertWithinInformalLimits(input.organizationId, concept, input.intendedAmount);
+    }
 
     // ADR-PAG-001 (cobro directo, sin custodia): the charge is created with
     // the BENEFICIARY org's own connected account, so the money lands in the
@@ -359,6 +378,9 @@ export class DonationsService {
         intendedAmount: input.intendedAmount,
         amountCharged: breakdown.amountCharged,
         collectionId: collection.collectionId,
+        // Prueba de que el donante vio y aceptó el aviso "recibe una persona natural".
+        recipientKind: eligibility.recipientKind ?? null,
+        ...(naturalPerson ? { naturalPersonNoticeAccepted: true } : {}),
       },
     });
 
@@ -1423,7 +1445,11 @@ export class DonationsService {
       Array<{ data: { items: RawDirectoryOrganization[] } | null }>
     >(Prisma.sql`SELECT public_donation_directory(${DONATION_DIRECTORY_LIMIT}::int) AS data`);
     const raw = rows[0]?.data?.items ?? [];
-    const mode = { mercadopago: this.mercadopago, requiresCollector: this.requiresCollector };
+    const mode = {
+      mercadopago: this.mercadopago,
+      requiresCollector: this.requiresCollector,
+      informalDonations: this.informalDonations,
+    };
     return { items: rankDirectory(raw.map((item) => toDirectoryOrganization(item, mode, now))) };
   }
 
@@ -1436,26 +1462,60 @@ export class DonationsService {
   async getOrganizationAvailability(
     organizationId: string,
   ): Promise<DonationOrganizationAvailability> {
-    if (!(await this.isApprovedOrganization(organizationId))) {
+    const eligibility = await this.collectionEligibility.donationEligibility(organizationId);
+    if (!eligibility.allowed) {
       return { organizationId, canReceiveDonations: false };
     }
-    if (this.mercadopago) {
-      const active = this.mercadopagoConnections
+    const canReceiveDonations = this.mercadopago
+      ? this.mercadopagoConnections
         ? await this.mercadopagoConnections.hasActiveConnection(organizationId)
-        : false;
-      return { organizationId, canReceiveDonations: active };
-    }
-    return { organizationId, canReceiveDonations: !this.requiresCollector };
+        : false
+      : !this.requiresCollector;
+    return canReceiveDonations
+      ? { organizationId, canReceiveDonations, recipientKind: eligibility.recipientKind }
+      : { organizationId, canReceiveDonations };
   }
 
   /**
-   * Who may collect online (owner's decision, 2026-11-07): the organization must
-   * be operationally `approved` (AF-023, P1-2) AND minimally formalized — a
-   * legal person (ESAL, formalizada or esal_rte). Informal groups never collect.
+   * Controls for a donation to a NON-formalized organization (owner's
+   * decision 2026-12-12): a campaign above the cap is for legal persons only,
+   * and the month's approved (plus very recent pending) donations may not go
+   * over `INFORMAL_DONATIONS_MONTHLY_CAP_COP`. The donor sees a calm message;
+   * the organization is told about the cap on its own screens.
    */
-  private isApprovedOrganization(organizationId: string): Promise<boolean> {
-    // One shared predicate for every collecting path (run-final A1/M1).
-    return this.collectionEligibility.mayCollect(organizationId);
+  private async assertWithinInformalLimits(
+    organizationId: string,
+    concept: PaymentConcept,
+    intendedAmount: number,
+  ): Promise<void> {
+    const cap = this.collectionEligibility.informalMonthlyCap;
+    if (concept.kind === 'campaign') {
+      const campaign = await this.prisma.withOrgContext(organizationId, (tx) =>
+        tx.campaign.findFirst({
+          where: { id: concept.id, organizationId },
+          select: { goalAmount: true },
+        }),
+      );
+      if (campaign && campaign.goalAmount > cap) {
+        throw new ConflictException(
+          'Esta campaña no recibe donaciones en línea: su meta es mayor a la que puede recaudar una organización no formalizada.',
+        );
+      }
+    }
+    const committed = await this.collectionEligibility.donationsThisMonth(organizationId);
+    if (committed + intendedAmount > cap) {
+      await this.audit.record({
+        organizationId,
+        actorUserId: null,
+        action: 'donation.informal_cap_reached',
+        entityType: 'organization',
+        entityId: organizationId,
+        metadata: { cap, committed, intendedAmount },
+      });
+      throw new ConflictException(
+        'Esta organización ya recibió este mes el máximo de donaciones en línea permitido mientras no esté formalizada. Puedes apoyarla desde su portal o volver el próximo mes.',
+      );
+    }
   }
 
   private async organizationNamesById(ids: string[]): Promise<Map<string, string>> {

@@ -50,5 +50,8 @@ export const createDonationSchema = z
     // Términos + autorización de datos de un donante invitado; el servicio los
     // exige cuando no hay sesión (ver DonationsService.create).
     legalAcceptances: legalAcceptancesSchema.optional(),
+    // Aviso "recibe una persona natural": el servicio lo exige en `true`
+    // cuando la organización no está formalizada.
+    acknowledgedNaturalPersonRecipient: z.boolean().optional(),
   })
   .strict();

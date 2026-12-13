@@ -9,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import {
   DocumentType,
+  LEGAL_DOCUMENT_MAX_FILE_MB,
   type DocumentPrefill,
   type UploadOrganizationDocumentFileResult,
   type UploadOrganizationDocumentInput,
@@ -61,7 +62,12 @@ export class DocumentUploadService {
     @Inject(DOCUMENT_TEXT_PORT) private readonly reader: DocumentTextPort,
     config: ConfigService<Env, true>,
   ) {
-    this.maxMb = config.get('STORAGE_MAX_FILE_MB', { infer: true });
+    // Un escaneo de celular pesa más que una foto: los documentos legales tienen
+    // su propio tope, nunca menor que el general.
+    this.maxMb = Math.max(
+      config.get('STORAGE_MAX_FILE_MB', { infer: true }),
+      LEGAL_DOCUMENT_MAX_FILE_MB,
+    );
   }
 
   async upload(

@@ -66,7 +66,14 @@ export async function fetchOrganizationDonationAvailability(
     throw new Error(`No se pudo verificar la organización (${response.status}).`);
   }
   const body = (await response.json()) as Partial<DonationOrganizationAvailability> | null;
-  return { organizationId, canReceiveDonations: body?.canReceiveDonations === true };
+  const canReceiveDonations = body?.canReceiveDonations === true;
+  const recipientKind =
+    body?.recipientKind === 'natural_person' || body?.recipientKind === 'legal_entity'
+      ? body.recipientKind
+      : undefined;
+  return canReceiveDonations && recipientKind
+    ? { organizationId, canReceiveDonations, recipientKind }
+    : { organizationId, canReceiveDonations };
 }
 
 /**

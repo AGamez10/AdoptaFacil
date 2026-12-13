@@ -290,3 +290,83 @@ describe('OrgDocumentsPage (M01, S-10: FSD v3.5 Sección A)', () => {
     });
   });
 });
+
+describe('OrgDocumentsPage — cédula de la persona responsable (sin formalizar)', () => {
+  function stubInformal(docs: unknown[]) {
+    stubFetch((url) => {
+      if (url.includes('/org/formalization')) return { state: 'informal', rteVigente: false };
+      if (url.includes('/org/documents/verification')) {
+        return {
+          level: 0,
+          criteria: [],
+          nextLevel: 1,
+          blockedBy: ['rut'],
+          percentComplete: 0,
+        };
+      }
+      if (url.includes('/org/documents')) return docs;
+      return null;
+    });
+  }
+
+  it('la nombra por lo que es, va primero y es el único "Siguiente paso", que abre la subida', async () => {
+    stubInformal([]);
+    renderShell({ route: '/organizacion/documentos', ...sessionWith([Role.Owner]) });
+
+    const step = await screen.findByTestId('responsible-id-step');
+    expect(step).toHaveTextContent('Siguiente paso: sube la cédula de la persona responsable');
+    expect(step).toHaveTextContent('no necesitas RUT ni Cámara de Comercio');
+    expect(screen.queryByText(/Siguiente paso: sube RUT/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Cédula de la persona responsable').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Documento del representante legal')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('responsible-id-upload'));
+    expect(await screen.findByText('Subir Cédula de la persona responsable')).toBeInTheDocument();
+  });
+
+  it('en revisión: lo dice y no pide subirla otra vez; aprobada: el paso desaparece', async () => {
+    stubInformal([
+      {
+        id: 'd1',
+        organizationId: 'org-1',
+        type: 'legal_representative_id',
+        storageRef: 'x',
+        version: 1,
+        status: 'under_review',
+        createdAt: '2026-12-13T00:00:00Z',
+      },
+    ]);
+    const { unmount } = renderShell({
+      route: '/organizacion/documentos',
+      ...sessionWith([Role.Owner]),
+    });
+    const step = await screen.findByTestId('responsible-id-step');
+    expect(step).toHaveTextContent('Estamos revisando la cédula de la persona responsable');
+    expect(screen.queryByTestId('responsible-id-upload')).not.toBeInTheDocument();
+    unmount();
+
+    stubInformal([
+      {
+        id: 'd1',
+        organizationId: 'org-1',
+        type: 'legal_representative_id',
+        storageRef: 'x',
+        version: 1,
+        status: 'approved',
+        createdAt: '2026-12-13T00:00:00Z',
+      },
+    ]);
+    renderShell({ route: '/organizacion/documentos', ...sessionWith([Role.Owner]) });
+    expect(await screen.findByText('Siguiente paso: sube RUT')).toBeInTheDocument();
+    expect(screen.queryByTestId('responsible-id-step')).not.toBeInTheDocument();
+  });
+
+  it('el enlace ?subir=legal_representative_id abre la subida directo', async () => {
+    stubInformal([]);
+    renderShell({
+      route: '/organizacion/documentos?subir=legal_representative_id',
+      ...sessionWith([Role.Owner]),
+    });
+    expect(await screen.findByText('Subir Cédula de la persona responsable')).toBeInTheDocument();
+  });
+});

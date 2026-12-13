@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -11,6 +12,7 @@ import { Prisma } from '@prisma/client';
 import type { Redis } from 'ioredis';
 import {
   Role,
+  type DonationCollectionStatus,
   type MercadoPagoCollectorCredentials,
   type MercadoPagoConnectionStatus,
   type MercadoPagoConnectResult,
@@ -29,6 +31,7 @@ import {
 import { TenantContextService } from '../../core/tenant/tenant-context.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { REDIS_CLIENT } from '../../redis/redis.service';
+import { OrganizationCollectionEligibilityService } from './organization-collection-eligibility.service';
 import {
   MERCADOPAGO_CONNECT_STATE_TTL_SECONDS,
   MERCADOPAGO_CONNECTION_ENTITY,
@@ -88,6 +91,7 @@ export class MercadoPagoConnectionsService {
     private readonly config: ConfigService<Env, true>,
     @Inject(MERCADOPAGO_TOKENS_ENCRYPTION_KEY) private readonly key: Buffer,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    @Optional() private readonly eligibility?: OrganizationCollectionEligibilityService,
   ) {
     this.webBaseUrl = (config.get('WEB_BASE_URL', { infer: true }) as string).replace(/\/+$/, '');
   }
@@ -341,7 +345,8 @@ export class MercadoPagoConnectionsService {
         },
       }),
     );
-    if (!row) return { connected: false };
+    const donations = await this.donationCollectionStatus(organizationId);
+    if (!row) return { connected: false, ...(donations ? { donations } : {}) };
     return {
       connected: row.status === 'active',
       status: row.status as MercadoPagoConnectionStatus,
@@ -349,6 +354,33 @@ export class MercadoPagoConnectionsService {
       liveMode: row.liveMode,
       connectedAt: row.connectedAt.toISOString(),
       expiresAt: row.expiresAt.toISOString(),
+      ...(donations ? { donations } : {}),
+    };
+  }
+
+  /**
+   * What the organization can collect today besides the connection (the
+   * same rule `POST /donations` applies), so the screen never says
+   * "Cobros activos" for an account that cannot actually charge.
+   */
+  private async donationCollectionStatus(
+    organizationId: string,
+  ): Promise<DonationCollectionStatus | undefined> {
+    if (!this.eligibility) return undefined;
+    const decision = await this.eligibility.donationEligibility(organizationId);
+    if (!decision.allowed) return { allowed: false, blockedBy: decision.refusal };
+    if (decision.recipientKind !== 'natural_person') {
+      return { allowed: true, recipientKind: decision.recipientKind };
+    }
+    const monthlyCap = this.eligibility.informalMonthlyCap;
+    const receivedThisMonth = await this.eligibility.donationsThisMonth(organizationId);
+    const full = receivedThisMonth >= monthlyCap;
+    return {
+      allowed: !full,
+      recipientKind: 'natural_person',
+      ...(full ? { blockedBy: 'monthly_cap_reached' as const } : {}),
+      monthlyCap,
+      receivedThisMonth,
     };
   }
 

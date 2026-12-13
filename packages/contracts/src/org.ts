@@ -447,6 +447,14 @@ export enum DocumentStatus {
 }
 
 /**
+ * Tope de tamaño de un documento legal (RUT, certificado de Cámara, cédula).
+ * Mayor que el tope general de fotos porque un escaneo de celular (CamScanner y
+ * similares) de un RUT de 3 páginas pasa fácil de 15 MB, y obligar a la persona
+ * a buscar un compresor la hace abandonar. La web y la API usan este mismo valor.
+ */
+export const LEGAL_DOCUMENT_MAX_FILE_MB = 50;
+
+/**
  * Type/category of an organization document. PARAMETRIZABLE — TODO(client): the
  * authoritative catalog (§9/§10) is a business decision the base document does
  * NOT fix. This is a MINIMAL, EXTENSIBLE starter set; add members additively as

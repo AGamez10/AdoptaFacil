@@ -91,19 +91,20 @@ export const CAPABILITY_RULES: readonly CapabilityRule[] = [
   },
   {
     capability: C.ReceiveDonations,
-    minState: S.Formalizada,
+    minState: S.Informal,
     legalEffect: 'none',
     description:
-      'Recibir donaciones en la cuenta propia de la organización. Se activa al ser Formalizada: el dinero llega completo, 1:1, a una persona jurídica.',
+      'Recibir donaciones en tu propia cuenta de Mercado Pago. Si aún no eres persona jurídica, el dinero llega a la persona responsable: necesitas su cédula aprobada por la plataforma, el donante ve un aviso antes de pagar y hay un tope mensual.',
     basis:
-      'Regla del dueño (2026-11-07): solo cobra una persona jurídica aprobada (formalizada, ESAL o ESAL con RTE). El dinero llega directo a su cuenta, así que suspenderla es la única palanca contra el fraude.',
+      'Regla del dueño (2026-12-12): todo el dinero del rescate pasa por AdoptaFácil para que quede auditable. Persona jurídica sin tope; no formalizada con cédula del responsable verificada, aviso al donante y tope mensual (INFORMAL_DONATIONS_MONTHLY_CAP_COP). Para una persona natural la donación es ingreso propio (ET art. 302).',
     pendingReview: ['abogado', 'contador'],
   },
   {
     capability: C.FundraisingCampaigns,
-    minState: S.Formalizada,
+    minState: S.Informal,
     legalEffect: 'none',
-    description: 'Campañas con meta pública y avance visible. Se activan al ser Formalizada.',
+    description:
+      'Campañas con meta pública y avance visible. Sin formalizar, la meta no puede pasar del tope mensual.',
     basis: 'Igual que recibir donaciones: una campaña cobra en línea.',
     pendingReview: ['abogado'],
   },
@@ -112,12 +113,13 @@ export const CAPABILITY_RULES: readonly CapabilityRule[] = [
     minState: S.Formalizada,
     legalEffect: 'none',
     description: 'Apadrinamientos con aporte recurrente. Se activan al ser Formalizada.',
-    basis: 'Igual que recibir donaciones: un apadrinamiento cobra en línea.',
+    basis:
+      'Un cobro recurrente es un compromiso mensual del padrino con la entidad: solo una persona jurídica aprobada (regla del 2026-11-07, se mantiene el 2026-12-12).',
     pendingReview: ['abogado'],
   },
   {
     capability: C.DonationReceipt,
-    minState: S.Formalizada,
+    minState: S.Informal,
     legalEffect: 'none',
     description:
       'Comprobante de donación que dice expresamente que no sirve para beneficio tributario.',

@@ -1,13 +1,34 @@
 import { useEffect, useState } from 'react';
 import {
   FormalizationState,
+  INFORMAL_DONATIONS_MONTHLY_CAP_COP,
+  Role,
   type CapabilityDecision,
   type OrganizationCapabilities,
 } from '@adoptafacil/contracts';
-import { Badge, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@adoptafacil/ui';
+import { Link } from 'react-router-dom';
+import {
+  Badge,
+  buttonVariants,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  cn,
+  Skeleton,
+} from '@adoptafacil/ui';
 import { useApiClient } from '../../../shell/api';
+import { useSession } from '../../../shell/auth';
 import { CAPABILITY_NAMES, DOCUMENT_NAMES, STATE_NAMES } from './legal-labels';
+import { RESPONSIBLE_ID_UPLOAD_HREF } from './payments-connection-status';
 import styles from './capabilities-panel.module.scss';
+
+const formatPesos = (pesos: number) =>
+  new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+  }).format(pesos);
 
 const EFFECT_LABEL: Record<CapabilityDecision['legalEffect'], string | null> = {
   none: null,
@@ -23,6 +44,8 @@ const EFFECT_LABEL: Record<CapabilityDecision['legalEffect'], string | null> = {
  */
 export function CapabilitiesPanel({ refreshKey = 0 }: { refreshKey?: number }) {
   const client = useApiClient();
+  const { hasAnyRole } = useSession();
+  const canUpload = hasAnyRole(Role.Owner, Role.Administrator);
   const [data, setData] = useState<OrganizationCapabilities | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -105,11 +128,23 @@ export function CapabilitiesPanel({ refreshKey = 0 }: { refreshKey?: number }) {
 
         {informal && (
           <p className={styles.next__docs} data-testid="collection-locked-note">
-            Las donaciones en línea, las campañas con meta y los apadrinamientos se activan cuando
-            tu organización sea Formalizada: el dinero llega completo a la cuenta propia de una
-            persona jurídica aprobada. Mientras tanto puedes publicar animales, gestionar adopciones
-            y recibir voluntarios.
+            Ya puedes recibir donaciones en línea en la cuenta de Mercado Pago de la persona
+            responsable: sube su cédula en Documentos y, cuando la aprobemos, se activan. Cada
+            donante verá que tu organización aún no está formalizada y recibirá un comprobante sin
+            efecto tributario. Mientras no te formalices hay un tope de{' '}
+            {formatPesos(INFORMAL_DONATIONS_MONTHLY_CAP_COP)} al mes y las campañas en línea no
+            pueden tener una meta mayor. Los apadrinamientos, la tienda y el sello
+            &quot;Verificada&quot; se activan al ser Formalizada.
           </p>
+        )}
+        {informal && canUpload && (
+          <Link
+            to={RESPONSIBLE_ID_UPLOAD_HREF}
+            className={cn(buttonVariants({ size: 'sm' }))}
+            data-testid="responsible-id-upload-link"
+          >
+            Subir la cédula de la persona responsable
+          </Link>
         )}
 
         {informal && <HowToFormalize />}
@@ -151,7 +186,8 @@ function HowToFormalize() {
         </li>
       </ol>
       <p>
-        Mientras tanto puedes seguir recibiendo donaciones con comprobante sin efecto tributario.
+        Mientras tanto puedes recibir donaciones con comprobante sin efecto tributario, hasta el
+        tope mensual.
       </p>
     </details>
   );
