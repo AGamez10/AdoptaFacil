@@ -49,6 +49,27 @@ describe('DonateForm (with an active session — pre-existing behavior, non-regr
     );
   });
 
+  it('explains how Mercado Pago charges (percentage + fixed fee + IVA)', () => {
+    render(<DonateForm organizationName="Refugio Patitas" hasSession onDonate={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText('50000'), { target: { value: '50000' } });
+
+    expect(screen.getByTestId('breakdown-note')).toHaveTextContent(
+      'un porcentaje más un cargo fijo por cada pago, con su IVA',
+    );
+    expect(screen.queryByTestId('breakdown-small-note')).not.toBeInTheDocument();
+  });
+
+  it('warns that a small donation mostly goes to fees, without blocking it', () => {
+    render(<DonateForm organizationName="Refugio Patitas" hasSession onDonate={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText('50000'), { target: { value: '1000' } });
+
+    expect(screen.getByTestId('breakdown-small-note')).toHaveTextContent(
+      'el cargo fijo de Mercado Pago se lleva casi toda la donación',
+    );
+    expect(screen.queryByText(/estimad/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Donar a Refugio Patitas/ })).toBeEnabled();
+  });
+
   it('does NOT show the guest name/email fields when there is a session', () => {
     render(<DonateForm organizationName="Refugio Patitas" hasSession onDonate={vi.fn()} />);
     expect(screen.queryByTestId('donation-guest-name')).not.toBeInTheDocument();
