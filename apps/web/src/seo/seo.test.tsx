@@ -18,7 +18,7 @@ import {
   shelterLd,
 } from './page-meta.js';
 import caddyfile from '../../../../deploy/Caddyfile?raw';
-import { breadcrumbLd, useSeo } from './seo';
+import { breadcrumbLd, organizationLd, useSeo } from './seo';
 
 function Probe({ noindex = false }: { noindex?: boolean }) {
   useSeo({
@@ -72,6 +72,23 @@ describe('useSeo', () => {
     });
     view.unmount();
     expect(ldBlocks()).toHaveLength(0);
+  });
+
+  it('declara hreflang es-CO y x-default hacia la URL canónica (señal local Colombia)', () => {
+    vi.stubEnv('VITE_SITE_URL', 'https://adoptafacil.test');
+    render(<Probe />);
+    const url = 'https://adoptafacil.test/adoptar/perros/bogota';
+    expect(head('link[rel="alternate"][hreflang="es-CO"]')?.getAttribute('href')).toBe(url);
+    expect(head('link[rel="alternate"][hreflang="x-default"]')?.getAttribute('href')).toBe(url);
+  });
+
+  it('Organization de la portada: sede en Bogotá, país CO y área Colombia', () => {
+    expect(organizationLd()).toMatchObject({
+      '@type': 'Organization',
+      address: { '@type': 'PostalAddress', addressLocality: 'Bogotá', addressCountry: 'CO' },
+      areaServed: { '@type': 'Country', name: 'Colombia' },
+    });
+    expect(organizationLd().address).not.toHaveProperty('streetAddress');
   });
 
   it('marks filtered or empty pages as noindex', () => {

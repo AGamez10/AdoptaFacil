@@ -70,6 +70,27 @@ function upsertCanonical(href: string) {
   link.href = href;
 }
 
+/**
+ * hreflang del sitio (hoy un solo mercado: es-CO) y x-default, ambos a la URL
+ * canónica. El HTML prerenderizado ya los trae; aquí se mantienen al día al
+ * navegar dentro de la app y en rutas servidas por app.html.
+ */
+export const SITE_LOCALE = 'es-CO';
+function upsertAlternates(href: string) {
+  for (const lang of [SITE_LOCALE, 'x-default']) {
+    let link = document.head.querySelector<HTMLLinkElement>(
+      `link[rel="alternate"][hreflang="${lang}"]`,
+    );
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'alternate';
+      link.hreflang = lang;
+      document.head.appendChild(link);
+    }
+    link.href = href;
+  }
+}
+
 export function useSeo({
   title,
   description = DEFAULT_DESCRIPTION,
@@ -89,6 +110,7 @@ export function useSeo({
     upsertMeta('name', 'description', description);
     upsertMeta('name', 'robots', noindex ? 'noindex, follow' : undefined);
     upsertCanonical(url);
+    upsertAlternates(url);
     upsertMeta('property', 'og:title', fullTitle);
     upsertMeta('property', 'og:description', description);
     upsertMeta('property', 'og:url', url);
@@ -141,6 +163,13 @@ export function organizationLd(): JsonLd {
       telephone: OFFICIAL_PHONE_E164,
       areaServed: 'CO',
       availableLanguage: 'es',
+    },
+    // Sede en Bogotá (confirmado por el dueño, 2026-12-13). Sin dirección exacta.
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Bogotá',
+      addressRegion: 'Bogotá, D.C.',
+      addressCountry: 'CO',
     },
     areaServed: { '@type': 'Country', name: 'Colombia' },
   };
