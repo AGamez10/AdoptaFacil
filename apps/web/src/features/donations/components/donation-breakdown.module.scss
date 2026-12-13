@@ -23,3 +23,8 @@
   font-size: var(--fs-xs);
   color: var(--text-muted);
 }
+
+.breakdown__note--warn {
+  color: var(--text-dark);
+  font-weight: var(--fw-semibold);
+}
