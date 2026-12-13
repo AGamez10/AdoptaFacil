@@ -82,13 +82,13 @@ describe('useSeo', () => {
     expect(head('link[rel="alternate"][hreflang="x-default"]')?.getAttribute('href')).toBe(url);
   });
 
-  it('Organization de la portada: país CO y área Colombia, sin inventar ciudad', () => {
+  it('Organization de la portada: sede en Bogotá, país CO y área Colombia', () => {
     expect(organizationLd()).toMatchObject({
       '@type': 'Organization',
-      address: { '@type': 'PostalAddress', addressCountry: 'CO' },
+      address: { '@type': 'PostalAddress', addressLocality: 'Bogotá', addressCountry: 'CO' },
       areaServed: { '@type': 'Country', name: 'Colombia' },
     });
-    expect(organizationLd().address).not.toHaveProperty('addressLocality');
+    expect(organizationLd().address).not.toHaveProperty('streetAddress');
   });
 
   it('marks filtered or empty pages as noindex', () => {

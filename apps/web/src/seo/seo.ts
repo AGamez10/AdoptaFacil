@@ -164,9 +164,13 @@ export function organizationLd(): JsonLd {
       areaServed: 'CO',
       availableLanguage: 'es',
     },
-    // Solo el país: la ciudad y dirección del domicilio siguen pendientes de la
-    // constitución (docs/legal: ⟦CIUDAD, DIRECCIÓN⟧). TODO(client): addressLocality.
-    address: { '@type': 'PostalAddress', addressCountry: 'CO' },
+    // Sede en Bogotá (confirmado por el dueño, 2026-12-13). Sin dirección exacta.
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Bogotá',
+      addressRegion: 'Bogotá, D.C.',
+      addressCountry: 'CO',
+    },
     areaServed: { '@type': 'Country', name: 'Colombia' },
   };
 }

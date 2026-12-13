@@ -314,8 +314,13 @@ function buildPages(animals, organizations = [], campaignList = []) {
           areaServed: 'CO',
           availableLanguage: 'es',
         },
-        // Igual que organizationLd() en src/seo/seo.ts (ciudad: TODO(client)).
-        address: { '@type': 'PostalAddress', addressCountry: 'CO' },
+        // Igual que organizationLd() en src/seo/seo.ts: sede en Bogotá, sin dirección exacta.
+        address: {
+          '@type': 'PostalAddress',
+          addressLocality: 'Bogotá',
+          addressRegion: 'Bogotá, D.C.',
+          addressCountry: 'CO',
+        },
         areaServed: { '@type': 'Country', name: 'Colombia' },
       },
       {
