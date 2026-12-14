@@ -11,7 +11,7 @@ Es la primera barrera (el rol). Las reglas que dependen de datos (firmante desig
 prueban las suites de integración. El resumen en palabras está en
 `docs/seguridad/roles-y-organizaciones.md`, sección 9.
 
-Rutas: 500. Con `@Roles`: 313. Autenticadas sin `@Roles` (cada una revisada): 98. Públicas: 89.
+Rutas: 501. Con `@Roles`: 314. Autenticadas sin `@Roles` (cada una revisada): 98. Públicas: 89.
 
 | Ruta | Prop. | Admin | Oper. | Vet. | Vol. | Temp. | Audit. | P.Admin | P.Super | Otro acceso |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | --- |
@@ -96,6 +96,7 @@ Rutas: 500. Con `@Roles`: 313. Autenticadas sin `@Roles` (cada una revisada): 98
 | `POST /campaigns/:campaignId/evidences` | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `GET /campaigns/:id` | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `PATCH /campaigns/:id` | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `GET /campaigns/:id/coffee` | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `POST /campaigns/funding/reconcile` | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `GET /clinical-reminders` | ✓ | ✓ | ✓ | ✓ |  |  | ✓ |  |  |  |
 | `POST /clinical-reminders/:id/acknowledge` | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |

@@ -641,6 +641,22 @@ describe('Café: lotes con QR, checkout con stock y aporte a la campaña elegida
       contributionDeliveredCop: 4_400,
     });
 
+    // Café vendido por la fundación: la dueña de la campaña ve solo totales
+    // (bolsas y aporte), nunca compradores; nadie de otra organización los lee.
+    const mine = await as({ token: ownerToken }).get(`/campaigns/${campaignB}/coffee`).expect(200);
+    expect(mine.body).toEqual({
+      campaignId: campaignB,
+      bagsSold: 2,
+      contributionCommittedCop: 4_400,
+      contributionDeliveredCop: 4_400,
+      contributionPendingCop: 0,
+    });
+    expect(JSON.stringify(mine.body)).not.toContain(buyer.email);
+    const empty = await as({ token: ownerToken }).get(`/campaigns/${campaignC}/coffee`).expect(200);
+    expect(empty.body).toMatchObject({ bagsSold: 0, contributionCommittedCop: 0 });
+    const intruder = await as(otherTeam).get(`/campaigns/${campaignB}/coffee`);
+    expect([403, 404]).toContain(intruder.status);
+
     // Otro equipo no ve pedidos ajenos.
     const other = await as(otherTeam).get('/platform/coffee/orders').expect(200);
     expect(other.body).toHaveLength(0);

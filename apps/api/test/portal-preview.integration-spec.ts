@@ -81,10 +81,16 @@ describe('Portal preview for the organization owner', () => {
       })
       .expect(201);
 
-    // The public portal does not exist yet (draft)…
-    await request(server).get(`/public/organizations/${slug}`).expect(404);
+    // Publicar sin esperar (2026-12-14): the public portal of a draft already
+    // exists, marked as new, and its campaigns stay hidden until approval…
+    const live = await request(server).get(`/public/organizations/${slug}`).expect(200);
+    expect(live.body).toMatchObject({ id: owner.orgId, isNew: true });
+    const liveCampaigns = await request(server)
+      .get(`/public/organizations/${slug}/campaigns`)
+      .expect(200);
+    expect(liveCampaigns.body.items).toEqual([]);
 
-    // …but the owner can preview it.
+    // …while the owner's preview shows everything, campaigns included.
     const org = await get(owner.token, '/org/portal/preview').expect(200);
     expect(org.body).toMatchObject({ id: owner.orgId, name: 'Refugio Vista Previa', slug });
     expect(org.body).not.toHaveProperty('phone');

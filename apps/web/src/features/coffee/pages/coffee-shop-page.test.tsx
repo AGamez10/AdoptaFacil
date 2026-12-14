@@ -73,6 +73,35 @@ describe('CoffeeShopPage (/cafe)', () => {
     expect(screen.getByText(/capa gratuita|gratis para los refugios/)).toBeInTheDocument();
   });
 
+  it('con el link de una fundación (?campana=) muestra a quién apoya y lleva la campaña a la compra', async () => {
+    stubFetch((url) =>
+      url.endsWith('/public/coffee/campaigns')
+        ? {
+            status: 200,
+            body: {
+              items: [
+                {
+                  id: 'camp-9',
+                  title: 'Esterilizaciones de enero',
+                  organizationName: 'Fundación Huellas',
+                  deadline: '2027-01-31T00:00:00.000Z',
+                },
+              ],
+            },
+          }
+        : { status: 200, body: CATALOG },
+    );
+    renderAt('/cafe?campana=camp-9');
+
+    expect(await screen.findByTestId('coffee-shop-linked-campaign')).toHaveTextContent(
+      'Tu compra apoya Esterilizaciones de enero, de Fundación Huellas.',
+    );
+    expect(screen.getByTestId('coffee-buy-abcd2345')).toHaveAttribute(
+      'href',
+      '/c/abcd2345?campana=camp-9',
+    );
+  });
+
   it('sin café a la venta ofrece avisar por WhatsApp', async () => {
     stubFetch(() => ({ status: 200, body: { items: [], onlineCheckout: true } }));
     renderAt('/cafe');

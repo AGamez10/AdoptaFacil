@@ -6,7 +6,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { purgeOrganizations } from './support/cleanup';
 import { LEGAL_ORG } from './support/legal';
-import { approveTestOrganization } from './support/organization-status';
+import { approveTestOrganization, clearTestPortalSlug } from './support/organization-status';
 
 /**
  * S1-07 GLOBAL public adoption catalog: GET /public/animals (no auth) merges
@@ -102,8 +102,8 @@ describe('Public adoption catalog — GLOBAL (S1-07)', () => {
       status: 'adopted',
     }).expect(201);
 
-    // An org WITHOUT a public slug (no PUT /org/profile with slug) — its
-    // animal must NEVER leak into the global catalog.
+    // An org WITHOUT a public slug (registered before slugs were automatic) —
+    // its animal must NEVER leak into the global catalog.
     const noSlugReg = await request(server)
       .post('/auth/register/organization')
       .send({
@@ -117,6 +117,7 @@ describe('Public adoption catalog — GLOBAL (S1-07)', () => {
     await approveTestOrganization(admin, noSlugReg.body.user.organizationId);
     orgNoSlugId = noSlugReg.body.user.organizationId;
     createdOrgIds.push(orgNoSlugId);
+    await clearTestPortalSlug(admin, orgNoSlugId);
     await createAnimal(noSlugReg.body.tokens.accessToken, {
       name: 'PerroSinSlug',
       species: 'dog',

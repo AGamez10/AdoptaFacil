@@ -163,6 +163,8 @@ export function hoursLeftOutside(
 interface RawPublicOrg {
   id: string;
   name: string;
+  /** Not approved yet: public portal, but no public volunteering calls. */
+  isNew?: boolean;
 }
 
 /**
@@ -540,6 +542,11 @@ export class VolunteerOpportunitiesService {
     }
     const take = clampLimit(limit);
     const skip = Math.max(offset || 0, 0);
+    // Organización nueva (aún sin aprobar): su portal es público, pero sus
+    // jornadas presenciales no, igual que en el listado nacional.
+    if (org.isNew) {
+      return { items: [], total: 0, limit: take, offset: skip };
+    }
     return this.prisma.withOrgContext(org.id, async (tx) => {
       // Igual que el listado nacional: solo jornadas abiertas (activas y cuya
       // fecha de fin no ha pasado), nunca convocatorias ya terminadas.

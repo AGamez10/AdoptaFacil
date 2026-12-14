@@ -200,6 +200,26 @@ describe('HomePage — "Primeros pasos" para un refugio que empieza (NAV-SECCION
     );
   });
 
+  it('muestra el link del portal, que ya es público aunque falte la revisión', async () => {
+    vi.mocked(fetch).mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+      const body = url.includes('/org/summary')
+        ? ORG_SUMMARY_BODY
+        : url.includes('/org/profile')
+          ? { slug: 'fundacion-huellas' }
+          : { status: 'ok' };
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        json: async () => body,
+      } as never);
+    });
+    renderHome([Role.Owner]);
+    const link = await screen.findByTestId('first-steps-portal-link');
+    expect(link).toHaveTextContent('/o/fundacion-huellas');
+  });
+
   it('se puede ocultar y no vuelve a aparecer', async () => {
     renderHome([Role.Owner]);
     fireEvent.click(

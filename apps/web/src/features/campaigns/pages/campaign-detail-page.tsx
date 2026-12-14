@@ -34,6 +34,7 @@ import { useApiClient } from '../../../shell/api';
 import { useSession } from '../../../shell/auth';
 import { SelectField, TextAreaField } from '../components/campaign-form-fields';
 import { CampaignProgress } from '../components/campaign-progress';
+import { CampaignCoffeeCard } from '../components/campaign-coffee-card';
 import { QrSharePanel } from '../../portals/components/qr-share-panel';
 import {
   CATEGORY_LABELS,
@@ -361,6 +362,13 @@ export function CampaignDetailPage() {
                 </QrSharePanel>
               </CardContent>
             </Card>
+          )}
+
+          {/* Café vendido por la fundación: link y QR de la tienda con esta
+              campaña escogida, y lo que el café le ha dejado. Solo mientras la
+              campaña esté activa (la tienda no ofrece campañas cerradas). */}
+          {campaign.status === CampaignStatus.Active && (
+            <CampaignCoffeeCard campaignId={campaign.id} campaignTitle={campaign.title} />
           )}
 
           {canManage && campaign.status !== CampaignStatus.Active && (

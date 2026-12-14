@@ -6,7 +6,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { purgeOrganizations } from './support/cleanup';
 import { LEGAL_ORG, LEGAL_PERSON } from './support/legal';
-import { approveTestOrganization } from './support/organization-status';
+import { approveTestOrganization, clearTestPortalSlug } from './support/organization-status';
 
 /**
  * QR fijo por organización: el código no cambia nunca, la org elige a dónde
@@ -83,6 +83,8 @@ describe('QR fijo por organización', () => {
     tokenA = a.token;
     const b = await registerOrg('b');
     tokenB = b.token;
+    // B stands for an organization registered before portal slugs were automatic.
+    await clearTestPortalSlug(admin, b.orgId);
 
     slugA = `qr-a-${randomUUID().slice(0, 8)}`;
     await request(server)

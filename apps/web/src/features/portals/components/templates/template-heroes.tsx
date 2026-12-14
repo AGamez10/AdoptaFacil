@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { Link } from 'react-router-dom';
 import type { AnimalSummary, PortalProfile, PortalTemplateOptions } from '@adoptafacil/contracts';
-import { OrgTypeBadge } from '../org-type-badge';
+import { NEW_ORGANIZATION_LABEL, OrgTypeBadge } from '../org-type-badge';
 import { initials, reviewedDocumentBadges } from '../portal-profile-section';
 import {
   SEX_LABELS,
@@ -52,9 +52,13 @@ function animalsLabel(count: number): string {
 
 function Seals({ profile, className }: { profile: PortalProfile; className?: string }) {
   const seals = reviewedDocumentBadges(profile.organization.verificationLevel?.criteria);
-  if (seals.length === 0) return null;
+  // Organización nueva (aún sin aprobar): su portal ya es público y lo dice,
+  // sin la palomita de "revisado".
+  const isNew = profile.organization.isNew === true;
+  if (seals.length === 0 && !isNew) return null;
   return (
-    <ul className={className} aria-label="Documentos revisados por la plataforma">
+    <ul className={className} aria-label="Sellos de la organización">
+      {isNew && <li data-testid="new-organization-badge">{NEW_ORGANIZATION_LABEL}</li>}
       {seals.map((label) => (
         <li key={label}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>

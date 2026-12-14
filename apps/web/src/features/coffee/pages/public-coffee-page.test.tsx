@@ -147,6 +147,51 @@ describe('PublicCoffeePage', () => {
     });
   });
 
+  it('el link de una fundación (?campana=) deja escogida su campaña y la manda al pago', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    let checkoutBody: Record<string, unknown> | null = null;
+    stubFetch((url, init) => {
+      if (url.endsWith('/public/coffee/campaigns'))
+        return { status: 200, body: { items: [SUGGESTED, OTHER] } };
+      if (url.endsWith('/checkout')) {
+        checkoutBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return {
+          status: 201,
+          body: {
+            reference: 'cafe-abcdefghjkmnpqrstuvwxyz2',
+            checkoutUrl: 'https://mp.test/checkout',
+            reservedUntil: '2026-11-08T03:15:00.000Z',
+            totalCop: 30000,
+          },
+        };
+      }
+      return { status: 200, body: offer() };
+    });
+    renderAt(`/c/${CODE}?campana=camp-2`);
+
+    expect(await screen.findByTestId('coffee-linked-campaign')).toHaveTextContent(
+      'La de tu enlace',
+    );
+    expect(screen.getByText('Vacunas de invierno')).toBeInTheDocument();
+    fillBuyer();
+    fireEvent.click(screen.getByText('Pagar con Mercado Pago'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://mp.test/checkout'));
+    expect(checkoutBody).toMatchObject({ campaignId: 'camp-2' });
+  });
+
+  it('si la campaña del link ya no está activa, queda la sugerida del lote', async () => {
+    stubFetch((url) => {
+      if (url.endsWith('/public/coffee/campaigns'))
+        return { status: 200, body: { items: [SUGGESTED] } };
+      return { status: 200, body: offer() };
+    });
+    renderAt(`/c/${CODE}?campana=camp-cerrada`);
+    expect(await screen.findByText('Cirugía de Lupe')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Sugerida')).toBeInTheDocument());
+    expect(screen.queryByTestId('coffee-linked-campaign')).not.toBeInTheDocument();
+  });
+
   it('asks for another campaign when the chosen one closed (409 CAMPAIGN_CLOSED)', async () => {
     stubFetch((url) => {
       if (url.endsWith('/public/coffee/campaigns'))

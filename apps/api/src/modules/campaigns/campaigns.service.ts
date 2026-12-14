@@ -9,6 +9,7 @@ import type { Campaign as CampaignRow } from '@prisma/client';
 import {
   type Campaign,
   type CampaignCategory,
+  type CampaignCoffeeSummary,
   type CampaignStatus,
   type CreateCampaignInput,
   DATE_RULES,
@@ -119,6 +120,42 @@ export class CampaignsService {
       throw new NotFoundException('Campaign not found');
     }
     return toCampaign(row);
+  }
+
+  /**
+   * `GET /campaigns/:id/coffee`: what the coffee program left to one campaign
+   * of the caller's org (bags sold, contribution committed and delivered).
+   * The campaign is read first under the caller's RLS, so another org's
+   * campaign is a 404 before the SECURITY DEFINER totals are ever queried.
+   */
+  async coffeeSummary(id: string): Promise<CampaignCoffeeSummary> {
+    const organizationId = this.requireOrgId();
+    const totals = await this.prisma.withOrgContext(organizationId, async (tx) => {
+      const row = await tx.campaign.findUnique({ where: { id }, select: { organizationId: true } });
+      if (!row || row.organizationId !== organizationId) {
+        throw new NotFoundException('Campaign not found');
+      }
+      const result = await tx.$queryRaw<
+        Array<{
+          summary: {
+            bagsSold: number | string | null;
+            contributionCommittedCop: number | string | null;
+            contributionDeliveredCop: number | string | null;
+          } | null;
+        }>
+      >`SELECT coffee_campaign_summary(${id}::uuid) AS summary`;
+      return result[0]?.summary ?? null;
+    });
+    const bagsSold = Number(totals?.bagsSold ?? 0);
+    const committed = Number(totals?.contributionCommittedCop ?? 0);
+    const delivered = Number(totals?.contributionDeliveredCop ?? 0);
+    return {
+      campaignId: id,
+      bagsSold,
+      contributionCommittedCop: committed,
+      contributionDeliveredCop: delivered,
+      contributionPendingCop: Math.max(committed - delivered, 0),
+    };
   }
 
   /**

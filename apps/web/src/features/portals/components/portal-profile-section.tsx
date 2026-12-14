@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { PortalLogoPosition, PortalProfile } from '@adoptafacil/contracts';
 import { cn } from '@adoptafacil/ui';
-import { OrgTypeBadge } from './org-type-badge';
+import { NewOrganizationBadge, OrgTypeBadge } from './org-type-badge';
 import styles from './portal-profile-section.module.scss';
 
 export interface PortalProfileSectionProps {
@@ -113,6 +113,7 @@ export function PortalProfileSection({
           )}
           <div className={styles.hero__badges}>
             <OrgTypeBadge organizationType={organizationType} />
+            <NewOrganizationBadge isNew={org.isNew} />
           </div>
         </div>
 

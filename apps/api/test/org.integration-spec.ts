@@ -114,6 +114,12 @@ describe('Organization profile (M01: CRUD + RBAC + public endpoint)', () => {
 
   it('rejects a slug already used by another organization with a clear 409 — never a raw 500', async () => {
     const other = await registerOrg('Refugio B');
+    // Registration already gave Refugio B its own portal slug.
+    const before = await request(server)
+      .get('/org/profile')
+      .set('Authorization', `Bearer ${other.token}`)
+      .expect(200);
+    expect(before.body.slug).toEqual(expect.stringMatching(/^refugio-b/));
     const res = await request(server)
       .put('/org/profile')
       .set('Authorization', `Bearer ${other.token}`)
@@ -121,13 +127,13 @@ describe('Organization profile (M01: CRUD + RBAC + public endpoint)', () => {
       .expect(409);
     expect(res.body.message).toBe('Este nombre de portal ya está en uso. Elige otro.');
 
-    // The failed write must not have partially applied — Refugio B still has
-    // no slug (the whole upsert rolled back inside the same transaction).
+    // The failed write must not have partially applied — Refugio B keeps its
+    // own slug (the whole upsert rolled back inside the same transaction).
     const read = await request(server)
       .get('/org/profile')
       .set('Authorization', `Bearer ${other.token}`)
       .expect(200);
-    expect(read.body.slug ?? null).toBeNull();
+    expect(read.body.slug).toBe(before.body.slug);
   });
 
   it('forbids a user without Owner/Administrator from editing (403)', async () => {

@@ -53,6 +53,8 @@ function toPublic(raw: RawPublicCampaign): CampaignPublic {
 interface RawPublicOrg {
   id: string;
   name: string;
+  /** Not approved yet: public portal, but no public campaigns (they collect money). */
+  isNew?: boolean;
 }
 
 function toPublicFromRow(row: CampaignRow, organizationName: string): CampaignPublic {
@@ -145,6 +147,11 @@ export class PublicCampaignsService {
     const org = orgRows[0]?.data;
     if (!org) {
       return null;
+    }
+    // Organización nueva (aún sin aprobar): su portal es público, pero lo que
+    // recauda dinero no se muestra hasta que la plataforma la apruebe.
+    if (org.isNew) {
+      return { items: [], total: 0, limit: clampLimit(limit), offset: Math.max(offset || 0, 0) };
     }
 
     const take = clampLimit(limit);

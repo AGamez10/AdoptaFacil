@@ -93,6 +93,29 @@ export interface CoffeeCampaignOption {
   deadline: string;
 }
 
+/**
+ * Parámetro de la tienda (`/cafe?campana=<id>`) y de la página de compra
+ * (`/c/:code?campana=<id>`) que deja escogida la campaña de una fundación. Es
+ * el link con el que cada fundación vende el café a sus seguidores.
+ */
+export const COFFEE_CAMPAIGN_QUERY_PARAM = 'campana';
+
+/**
+ * `GET /campaigns/:id/coffee`: lo que el café le ha dejado a UNA campaña de la
+ * organización que consulta. Solo totales, sin datos de compradores. Las bolsas
+ * suman pedidos en línea pagados y ventas en persona (los reversos restan).
+ */
+export interface CampaignCoffeeSummary {
+  campaignId: string;
+  bagsSold: number;
+  /** Aporte comprometido con la campaña (COP enteros). */
+  contributionCommittedCop: number;
+  /** Aporte ya entregado por AdoptaFácil, con soporte (COP enteros). */
+  contributionDeliveredCop: number;
+  /** Comprometido − entregado (COP enteros). */
+  contributionPendingCop: number;
+}
+
 // ---------------------------------------------------------------------------
 // Público (sin sesión)
 // ---------------------------------------------------------------------------

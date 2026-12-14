@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
+  COFFEE_CAMPAIGN_QUERY_PARAM,
   COFFEE_MAX_UNITS_PER_ORDER,
   COFFEE_RESERVATION_MINUTES,
   COLOMBIA_DEPARTMENTS,
@@ -74,6 +75,9 @@ export function PublicCoffeePage() {
   const { code = '' } = useParams<{ code: string }>();
   const [params] = useSearchParams();
   const source = params.get('o') === 'qr' ? 'qr' : 'web';
+  // Link de una fundación (`?campana=<id>`): deja escogida su campaña si sigue
+  // activa; si no, queda la sugerida del lote, como sin link.
+  const linkedCampaignId = params.get(COFFEE_CAMPAIGN_QUERY_PARAM)?.trim() || null;
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [campaigns, setCampaigns] = useState<CoffeeCampaignOption[] | null>(null);
@@ -108,6 +112,18 @@ export function PublicCoffeePage() {
         setState(next ? { status: 'ready', offer: next } : { status: 'not-found' });
         setCampaignId(next?.lot?.suggestedCampaign?.id ?? null);
         if (next?.lot && !next.lot.suggestedCampaign) setChoosing(true);
+        if (next?.lot && linkedCampaignId) {
+          fetchCoffeeCampaigns()
+            .then((options) => {
+              if (!active) return;
+              setCampaigns(options);
+              if (options.some((c) => c.id === linkedCampaignId)) {
+                setCampaignId(linkedCampaignId);
+                setChoosing(false);
+              }
+            })
+            .catch(() => undefined);
+        }
       })
       .catch(() => {
         if (active) setState({ status: 'error' });
@@ -115,7 +131,7 @@ export function PublicCoffeePage() {
     return () => {
       active = false;
     };
-  }, [code, source, attempt]);
+  }, [code, source, attempt, linkedCampaignId]);
 
   useEffect(() => {
     if (!choosing || campaigns) return;
@@ -337,7 +353,11 @@ export function PublicCoffeePage() {
                     <div className="mt-4 rounded-xl bg-[var(--af-cream)] p-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-bold">{chosen.title}</p>
-                        {chosen.id === lot.suggestedCampaign?.id && <Badge>Sugerida</Badge>}
+                        {chosen.id === linkedCampaignId ? (
+                          <Badge data-testid="coffee-linked-campaign">La de tu enlace</Badge>
+                        ) : (
+                          chosen.id === lot.suggestedCampaign?.id && <Badge>Sugerida</Badge>
+                        )}
                       </div>
                       <p className="text-sm text-muted-foreground">{chosen.organizationName}</p>
                       <button
