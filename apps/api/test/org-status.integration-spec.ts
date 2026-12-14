@@ -18,7 +18,8 @@ import { LEGAL_ORG, LEGAL_PERSON } from './support/legal';
  *   - only the platform approves, observes, rejects or suspends, following the
  *     allowed transitions, with a reason where it matters, audited in the
  *     organization's own trail;
- *   - only approved organizations are public (portal and catalogs);
+ *   - the portal is public from the start (marked as new) and hidden only
+ *     when rejected or suspended; selling and collecting wait for approval;
  *   - a suspension blocks the backoffice at once (already issued tokens
  *     included) without deleting anything, and lifting it restores access.
  */
@@ -87,19 +88,30 @@ describe('Organization status, approval and suspension (R2-1, AF-023)', () => {
   const auth = (actor: Actor) => ({ Authorization: `Bearer ${actor.token}` });
   const changeStatus = (actor: Actor, orgId: string, body: Record<string, unknown>) =>
     request(server).post(`/platform/organizations/${orgId}/status`).set(auth(actor)).send(body);
-  const isPublic = async (): Promise<boolean> => {
+  /**
+   * Publicar sin esperar (2026-12-14): a new organization's portal is public
+   * from the start, marked `isNew`, while everything that sells or collects
+   * (the marketplace here) waits for the platform's approval. A suspension
+   * hides both.
+   */
+  const visibility = async (): Promise<{ portal: boolean; isNew?: boolean; sells: boolean }> => {
     const portal = await request(server).get(`/public/organizations/${slug}`);
     const product = await request(server).get(`/public/marketplace/products/${productId}`);
     const catalog = await request(server).get(
       `/public/marketplace/products?organizationId=${owner.orgId}`,
     );
     const listed = (catalog.body.items ?? []).some((p: { id: string }) => p.id === productId);
-    // The three views must agree: all public or all hidden.
-    expect([portal.status === 200, product.status === 200, listed]).toEqual(
-      Array(3).fill(portal.status === 200),
-    );
-    return portal.status === 200;
+    // The two product views must agree: both public or both hidden.
+    expect(listed).toBe(product.status === 200);
+    return {
+      portal: portal.status === 200,
+      ...(portal.status === 200 ? { isNew: portal.body.isNew } : {}),
+      sells: product.status === 200,
+    };
   };
+  const NEW_PORTAL = { portal: true, isNew: true, sells: false };
+  const APPROVED = { portal: true, isNew: false, sells: true };
+  const HIDDEN = { portal: false, sells: false };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -133,7 +145,7 @@ describe('Organization status, approval and suspension (R2-1, AF-023)', () => {
     await app?.close();
   });
 
-  it('a new organization starts as a draft and is not public', async () => {
+  it('a new organization starts as a draft: public portal marked as new, nothing on sale', async () => {
     const res = await request(server).get('/org/status').set(auth(owner)).expect(200);
     expect(res.body).toEqual({
       organizationId: owner.orgId,
@@ -141,7 +153,7 @@ describe('Organization status, approval and suspension (R2-1, AF-023)', () => {
       reason: null,
       changedAt: null,
     });
-    expect(await isPublic()).toBe(false);
+    expect(await visibility()).toEqual(NEW_PORTAL);
   });
 
   it('a person account is approved from the start (nothing to review)', async () => {
@@ -155,7 +167,7 @@ describe('Organization status, approval and suspension (R2-1, AF-023)', () => {
     expect(res.body.status).toBe('pending_review');
     // Already in review: nothing to submit.
     await request(server).post('/org/status/submit').set(auth(owner)).expect(409);
-    expect(await isPublic()).toBe(false);
+    expect(await visibility()).toEqual(NEW_PORTAL);
   });
 
   it('an organization cannot change its own status through the platform route (403)', async () => {
@@ -215,20 +227,20 @@ describe('Organization status, approval and suspension (R2-1, AF-023)', () => {
     await changeStatus(platform, randomUUID(), { status: 'approved' }).expect(404);
   });
 
-  it('observed → the Owner resubmits → approved: the organization becomes public', async () => {
+  it('observed → the Owner resubmits → approved: the organization can sell and is no longer new', async () => {
     await changeStatus(platform, owner.orgId, {
       status: 'observed',
       reason: 'Falta el RUT actualizado',
     }).expect(200);
     const seen = await request(server).get('/org/status').set(auth(owner)).expect(200);
     expect(seen.body).toMatchObject({ status: 'observed', reason: 'Falta el RUT actualizado' });
-    expect(await isPublic()).toBe(false);
+    expect(await visibility()).toEqual(NEW_PORTAL);
 
     await request(server).post('/org/status/submit').set(auth(owner)).expect(200);
     const approved = await changeStatus(platform, owner.orgId, { status: 'approved' }).expect(200);
     expect(approved.body).toMatchObject({ status: 'approved', reason: null });
     expect(new Date(approved.body.changedAt).toISOString()).toBe(approved.body.changedAt);
-    expect(await isPublic()).toBe(true);
+    expect(await visibility()).toEqual(APPROVED);
   });
 
   it('two reviewers deciding at once: exactly one change wins', async () => {
@@ -273,7 +285,7 @@ describe('Organization status, approval and suspension (R2-1, AF-023)', () => {
     const status = await request(server).get('/org/status').set(auth(owner)).expect(200);
     expect(status.body).toMatchObject({ status: 'suspended', reason: 'Denuncia en verificación' });
     // Not public while suspended; nothing was deleted.
-    expect(await isPublic()).toBe(false);
+    expect(await visibility()).toEqual(HIDDEN);
     expect(await admin.product.count({ where: { id: productId } })).toBe(1);
     // Other organizations are unaffected.
     await request(server).get('/rbac/my-roles').set(auth(platform)).expect(200);
@@ -282,7 +294,7 @@ describe('Organization status, approval and suspension (R2-1, AF-023)', () => {
   it('lifting the suspension restores the backoffice and the public surface', async () => {
     await changeStatus(platform, owner.orgId, { status: 'approved' }).expect(200);
     await request(server).get('/rbac/my-roles').set(auth(owner)).expect(200);
-    expect(await isPublic()).toBe(true);
+    expect(await visibility()).toEqual(APPROVED);
   });
 
   it('every change is audited in the organization trail, with who and why', async () => {

@@ -6,7 +6,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { purgeOrganizations } from './support/cleanup';
 import { LEGAL_ORG } from './support/legal';
-import { approveTestOrganization } from './support/organization-status';
+import { approveTestOrganization, clearTestPortalSlug } from './support/organization-status';
 
 interface NetworkOrg {
   id: string;
@@ -75,6 +75,8 @@ describe('Public adoption network (landing)', () => {
 
     const hidden = await registerOrg('Red Sin Slug');
     noSlugOrgId = hidden.orgId;
+    // Registered before the portal slug was assigned at registration.
+    await clearTestPortalSlug(admin, noSlugOrgId);
     await createAnimal(hidden.token, { name: 'RedOculto' });
   });
 

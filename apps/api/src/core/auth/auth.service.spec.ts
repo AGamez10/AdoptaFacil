@@ -27,6 +27,7 @@ interface TxMock {
   userRole: { create: jest.Mock };
   animalBreed: { createMany: jest.Mock };
   legalAcceptance: { createMany: jest.Mock };
+  $queryRaw: jest.Mock;
 }
 
 const ORG_LEGAL = currentLegalAcceptanceItems(requiredLegalDocuments('organization'));
@@ -40,6 +41,8 @@ function makeTx(): TxMock {
     userRole: { create: jest.fn().mockResolvedValue({}) },
     animalBreed: { createMany: jest.fn().mockResolvedValue({ count: 0 }) },
     legalAcceptance: { createMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    // Portal address at registration: the first candidate is free.
+    $queryRaw: jest.fn().mockResolvedValue([{ slug: 'org' }]),
   };
 }
 
@@ -109,6 +112,8 @@ describe('AuthService — Owner on organization registration (T-012b)', () => {
     expect(tx.animalBreed.createMany).toHaveBeenCalledWith(
       expect.objectContaining({ skipDuplicates: true }),
     );
+    // Publicar sin esperar: the portal address is reserved in the same transaction.
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
   });
 
   it('does NOT assign a role or preload breeds when registering a Person', async () => {
@@ -125,6 +130,7 @@ describe('AuthService — Owner on organization registration (T-012b)', () => {
     expect(tx.user.create).toHaveBeenCalledTimes(1);
     expect(tx.userRole.create).not.toHaveBeenCalled();
     expect(tx.animalBreed.createMany).not.toHaveBeenCalled();
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('rejects registration if the Owner role assignment fails (atomic rollback)', async () => {

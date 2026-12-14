@@ -346,6 +346,14 @@ export interface OrganizationPublic {
    * `OrganizationType` values.
    */
   organizationType?: OrganizationType | (string & {});
+  /**
+   * The platform has not approved the organization yet (draft, under review or
+   * observed). Its portal and animals are public anyway, so the portal shows
+   * "Organización nueva · en verificación"; money (donations, sponsorships,
+   * campaigns, coffee) stays closed until it is approved. Absent in older
+   * responses = approved.
+   */
+  isNew?: boolean;
 }
 
 /** Minimal projection for organization directory lists/cards on the portal. */
@@ -759,8 +767,10 @@ export interface ReviewOrganizationDuplicateInput {
  * Operational status of an organization (MVP-RF-07). A new organization starts
  * in `Draft`; its Owner submits it for review (`Draft`/`Observed` →
  * `PendingReview`) and every other move is decided by the platform
- * (PlatformAdmin / PlatformSuperAdmin). Only `Approved` organizations appear
- * on the public surface (portal, subdomain, catalogs); `Suspended`
+ * (PlatformAdmin / PlatformSuperAdmin). The portal, subdomain and adoption
+ * catalogs show every organization in {@link ORGANIZATION_PUBLIC_STATUSES}
+ * (not `Rejected`/`Suspended`); money and the other public catalogs still
+ * require `Approved`. `Suspended`
  * additionally blocks the organization's backoffice (403
  * `ORGANIZATION_SUSPENDED`) without deleting its history.
  */
@@ -772,6 +782,20 @@ export enum OrganizationStatus {
   Rejected = 'rejected',
   Suspended = 'suspended',
 }
+
+/**
+ * Statuses whose portal, adoptable animals and adoption requests are public
+ * (owner decision 2026-12-14: publish without waiting for the platform's
+ * review). Everything that moves money still requires `Approved`. Mirrors the
+ * filter of the public SECURITY DEFINER functions (migration
+ * 20261214150000_publish_new_organizations).
+ */
+export const ORGANIZATION_PUBLIC_STATUSES: readonly OrganizationStatus[] = [
+  OrganizationStatus.Draft,
+  OrganizationStatus.PendingReview,
+  OrganizationStatus.Observed,
+  OrganizationStatus.Approved,
+];
 
 /** Statuses from which the organization's Owner may submit it for review
  *  (`POST /org/status/submit`). */

@@ -25,6 +25,19 @@ export interface OrgTypeBadgeProps {
  * pinta nada — nunca un badge vacío ni "undefined". Para valores fuera del enum
  * (forward-compat) se muestra el valor crudo.
  */
+/** Organización aún sin aprobar (2026-12-14): su portal ya es público. */
+export const NEW_ORGANIZATION_LABEL = 'Organización nueva · en verificación';
+
+/** Marca del portal de una organización que la plataforma todavía no aprobó. */
+export function NewOrganizationBadge({ isNew }: { isNew?: boolean }) {
+  if (!isNew) return null;
+  return (
+    <Badge variant="secondary" data-testid="new-organization-badge">
+      {NEW_ORGANIZATION_LABEL}
+    </Badge>
+  );
+}
+
 export function OrgTypeBadge({ organizationType }: OrgTypeBadgeProps) {
   if (!organizationType) {
     return null;

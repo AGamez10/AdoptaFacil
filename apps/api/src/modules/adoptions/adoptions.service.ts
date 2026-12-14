@@ -20,6 +20,8 @@ import type {
 import {
   ADOPTION_DATA_NOTICE_VERSION,
   ADOPTION_QUESTIONNAIRE_VERSION,
+  ORGANIZATION_PUBLIC_STATUSES,
+  type OrganizationStatus,
 } from '@adoptafacil/contracts';
 import { PrismaService } from '../../prisma/prisma.service';
 import { STORAGE_PORT, type StoragePort } from '../../core/storage/storage.port';
@@ -179,8 +181,8 @@ export class AdoptionsService {
   }
 
   /** Snapshot del animal construido en el servidor (P0-3). 404 si no existe,
-   *  es de otra organización, está inactivo o la organización no está
-   *  aprobada; 409 si ya no está disponible para adopción. */
+   *  es de otra organización, está inactivo o la organización está
+   *  rechazada o suspendida; 409 si ya no está disponible para adopción. */
   private async serverAnimalSnapshot(
     organizationId: string,
     animalId: string,
@@ -189,7 +191,12 @@ export class AdoptionsService {
       where: { id: organizationId },
       select: { status: true },
     });
-    if (organization?.status !== 'approved') {
+    // Portal público sin esperar aprobación: una organización nueva recibe
+    // solicitudes; rechazada o suspendida, no.
+    if (
+      !organization ||
+      !ORGANIZATION_PUBLIC_STATUSES.includes(organization.status as OrganizationStatus)
+    ) {
       throw new NotFoundException('Animal no encontrado.');
     }
     const animal = await this.prisma.withOrgContext(organizationId, (tx) =>

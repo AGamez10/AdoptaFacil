@@ -37,6 +37,7 @@ import type { RequestUser } from './auth.types';
 import { PasswordService } from './password.service';
 import { buildEmailVerificationLink, buildPasswordResetLink } from './password-reset-link';
 import { TokenService } from './token.service';
+import { assignInitialPortalSlug } from './initial-portal-slug';
 
 /** What a first proof of a never-verified organization mailbox reset. */
 type UnprovenReclaim = {
@@ -141,9 +142,10 @@ export class AuthService {
     // accepts the insert. `organizations` and the auth tables are not tenant-
     // scoped, but writing them inside the same transaction is fine.
     await this.prisma.withOrgContext(organizationId, async (tx) => {
-      // R2-1 (AF-023): a new ORGANIZATION starts as a draft, not public until
-      // its Owner submits it and the platform approves it; a person's personal
-      // organization has nothing to review.
+      // R2-1 (AF-023): a new ORGANIZATION starts as a draft until the platform
+      // approves it. Since 2026-12-14 its portal and animals are public anyway
+      // (ORGANIZATION_PUBLIC_STATUSES); approval only gates money. A person's
+      // personal organization has nothing to review.
       await tx.organization.create({
         data: {
           id: organizationId,
@@ -178,6 +180,10 @@ export class AuthService {
           })),
           skipDuplicates: true,
         });
+        // Publicar sin esperar (2026-12-14): la dirección del portal nace con la
+        // cuenta, a partir del nombre, para que la organización tenga un link
+        // que compartir desde el primer minuto. Editable luego en su perfil.
+        await assignInitialPortalSlug(tx, organizationId, organizationName);
       }
       // Prueba de la autorización, en la MISMA transacción que la cuenta: no
       // existe cuenta sin su aceptación registrada, ni aceptación sin cuenta.

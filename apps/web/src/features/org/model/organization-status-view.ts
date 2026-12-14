@@ -10,18 +10,19 @@ export const ORGANIZATION_STATUS_VIEW: Record<
     label: 'Borrador',
     badge: 'secondary',
     ownerHint:
-      'Tu portal aún no es público. Completa tu perfil y envía la organización a revisión cuando estés listo.',
+      'Tu portal y tus animales ya son públicos. Para recibir donaciones, envía tu organización a revisión.',
   },
   [OrganizationStatus.PendingReview]: {
     label: 'En revisión',
     badge: 'info',
     ownerHint:
-      'El equipo de AdoptaFácil está revisando tu organización. Tu portal se publicará cuando la aprueben.',
+      'Tu portal ya es público. El equipo de AdoptaFácil está revisando tu organización para activar las donaciones.',
   },
   [OrganizationStatus.Observed]: {
     label: 'Con observaciones',
     badge: 'warning',
-    ownerHint: 'Corrige lo que te pidieron y vuelve a enviar a revisión.',
+    ownerHint:
+      'Tu portal sigue público. Corrige lo que te pidieron y vuelve a enviar a revisión para activar las donaciones.',
   },
   [OrganizationStatus.Approved]: {
     label: 'Aprobada',

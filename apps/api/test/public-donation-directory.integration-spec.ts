@@ -7,7 +7,7 @@ import type { PublicDonationOrganization } from '@adoptafacil/contracts';
 import { AppModule } from '../src/app.module';
 import { purgeOrganizations } from './support/cleanup';
 import { LEGAL_ORG } from './support/legal';
-import { approveTestOrganization } from './support/organization-status';
+import { approveTestOrganization, clearTestPortalSlug } from './support/organization-status';
 
 /**
  * `GET /public/donations/directory` ("Quiero donar", sin sesión): todas las
@@ -37,7 +37,10 @@ describe('Public donation directory ("Quiero donar")', () => {
     createdOrgIds.push(orgId);
     ids[key] = orgId;
     await approveTestOrganization(admin, orgId);
-    if (slug) {
+    if (!slug) {
+      // Registrada antes de que el portal se creara solo al registrarse.
+      await clearTestPortalSlug(admin, orgId);
+    } else {
       await request(server)
         .put('/org/profile')
         .set('Authorization', `Bearer ${res.body.tokens.accessToken}`)

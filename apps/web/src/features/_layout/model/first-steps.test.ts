@@ -21,7 +21,7 @@ describe('deriveFirstSteps', () => {
       payments: 'pending',
       paymentsHref: '/organizacion?tab=pagos',
     });
-    expect(steps.map((s) => s.key)).toEqual(['profile', 'documents', 'animal', 'payments']);
+    expect(steps.map((s) => s.key)).toEqual(['profile', 'animal', 'documents', 'payments']);
     expect(steps.every((s) => !s.done)).toBe(true);
   });
 
@@ -34,8 +34,8 @@ describe('deriveFirstSteps', () => {
     });
     expect(steps.map((s) => [s.key, s.done])).toEqual([
       ['profile', true],
-      ['documents', true],
       ['animal', true],
+      ['documents', true],
     ]);
   });
 
@@ -49,6 +49,19 @@ describe('deriveFirstSteps', () => {
     expect(profile.done).toBe(false);
   });
 
+  it('el portal sale primero: perfil y primer animal van antes que los documentos', () => {
+    const steps = deriveFirstSteps({
+      summary: EMPTY,
+      profile: null,
+      payments: null,
+      paymentsHref: '',
+    });
+    expect(steps.findIndex((s) => s.key === 'animal')).toBeLessThan(
+      steps.findIndex((s) => s.key === 'documents'),
+    );
+    expect(steps.find((s) => s.key === 'documents')?.description).toMatch(/donaciones/);
+  });
+
   it('sin formalizar: la cédula de la persona responsable es un paso antes de conectar cobros', () => {
     const base = {
       summary: EMPTY,
@@ -60,8 +73,8 @@ describe('deriveFirstSteps', () => {
     const needed = deriveFirstSteps({ ...base, responsibleId: 'needed' });
     expect(needed.map((s) => s.key)).toEqual([
       'profile',
-      'documents',
       'animal',
+      'documents',
       'responsible_id',
       'payments',
     ]);

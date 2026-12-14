@@ -67,3 +67,15 @@ export async function formalizeTestOrganization(
     update: { formalizationState: state, rteVigente: false },
   });
 }
+
+/**
+ * Publicar sin esperar (2026-12-14): registration now gives every organization
+ * a portal slug. Organizations registered before that have none; tests that
+ * cover "an organization without a public portal" recreate that state here.
+ */
+export async function clearTestPortalSlug(
+  admin: PrismaClient,
+  organizationId: string,
+): Promise<void> {
+  await admin.organizationProfile.updateMany({ where: { organizationId }, data: { slug: null } });
+}

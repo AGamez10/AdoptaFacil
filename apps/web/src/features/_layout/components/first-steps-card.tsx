@@ -27,7 +27,7 @@ import { deriveFirstSteps } from '../model/first-steps';
 
 const HIDDEN_KEY = 'adoptafacil.first-steps.hidden';
 
-type Profile = Pick<Organization, 'logoUrl' | 'description' | 'aboutUs'>;
+type Profile = Pick<Organization, 'logoUrl' | 'description' | 'aboutUs' | 'slug'>;
 
 function readHidden(orgId: string): boolean {
   try {
@@ -124,9 +124,23 @@ export function FirstStepsCard({ summary }: { summary: OrganizationDashboardSumm
           <div className="min-w-0 flex-1 space-y-1">
             <CardTitle>Primeros pasos</CardTitle>
             <CardDescription>
-              {doneCount} de {steps.length} listos. Con esto tu refugio queda visible y listo para
-              recibir adopciones y donaciones.
+              {doneCount} de {steps.length} listos. Tu portal ya es público: con un animal publicado
+              empiezas a recibir solicitudes de adopción.
             </CardDescription>
+            {profile?.slug && (
+              <p className="pt-1 text-sm" data-testid="first-steps-portal-link">
+                Tu portal:{' '}
+                <a
+                  href={`/o/${encodeURIComponent(profile.slug)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-primary underline"
+                >
+                  {`${window.location.host}/o/${profile.slug}`}
+                </a>
+                . Compártelo en tu Instagram y en WhatsApp.
+              </p>
+            )}
           </div>
           <Button variant="outline" size="sm" onClick={hide}>
             Ocultar
