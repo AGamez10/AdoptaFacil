@@ -88,6 +88,15 @@ function stubCampaignApi({
     calls.push({ url, init });
     const method = init?.method ?? 'GET';
     if (url.includes('/storage/upload')) return {};
+    if (url.endsWith('/coffee')) {
+      return {
+        campaignId: campaign.id,
+        bagsSold: 14,
+        contributionCommittedCop: 30800,
+        contributionDeliveredCop: 22000,
+        contributionPendingCop: 8800,
+      };
+    }
     if (url.includes('/evidences')) {
       if (method === 'POST') {
         return {
@@ -128,6 +137,28 @@ describe('CampaignDetailPage (S2-01)', () => {
     expect(within(card).getByTestId('qr-share-url')).toHaveTextContent(
       `${window.location.origin}/campanas/c1`,
     );
+  });
+
+  it('an active campaign offers its coffee link and QR, with what the coffee left it', async () => {
+    stubCampaignApi();
+    renderShell({ route: '/organizacion/campanas/c1', ...sessionWith([Role.Owner]) });
+
+    const card = await screen.findByTestId('campaign-coffee-card');
+    expect(within(card).getByTestId('qr-share-url')).toHaveTextContent(
+      `${window.location.origin}/cafe?campana=c1`,
+    );
+    const summary = await within(card).findByTestId('campaign-coffee-summary');
+    expect(summary).toHaveTextContent('14');
+    expect(summary).toHaveTextContent(/30\.800/);
+    expect(summary).toHaveTextContent(/Por entregar: \$\s?8\.800/);
+  });
+
+  it('a closed campaign has no coffee link (the store only offers active campaigns)', async () => {
+    stubCampaignApi({ campaign: { ...CAMPAIGN, status: CampaignStatus.Closed } });
+    renderShell({ route: '/organizacion/campanas/c1', ...sessionWith([Role.Owner]) });
+
+    await screen.findByTestId('campaign-locked-card');
+    expect(screen.queryByTestId('campaign-coffee-card')).not.toBeInTheDocument();
   });
 
   it('a closed campaign shows no edit form: it cannot be reopened (B3)', async () => {

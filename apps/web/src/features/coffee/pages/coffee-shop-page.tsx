@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import type { PublicCoffeeCatalog } from '@adoptafacil/contracts';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  COFFEE_CAMPAIGN_QUERY_PARAM,
+  type CoffeeCampaignOption,
+  type PublicCoffeeCatalog,
+} from '@adoptafacil/contracts';
 import { Button, EmptyState, Skeleton } from '@adoptafacil/ui';
 import { officialWhatsappUrl } from '../../../lib/contact';
 import { useDocumentTitle } from '../../../lib/use-document-title';
 import { PublicFooter, PublicNavbar } from '../../../shell/layout';
-import { fetchCoffeeCatalog } from '../api/coffee-api';
+import { fetchCoffeeCampaigns, fetchCoffeeCatalog } from '../api/coffee-api';
 import { formatCop } from '../model/coffee-format';
 
 type LoadState =
@@ -22,6 +26,28 @@ export function CoffeeShopPage() {
   useDocumentTitle('Café de AdoptaFácil · Compra en línea');
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  // Link de una fundación (`/cafe?campana=<id>`): la campaña viaja a la página
+  // de compra y se muestra arriba para que el comprador sepa a quién apoya.
+  const [params] = useSearchParams();
+  const linkedCampaignId = params.get(COFFEE_CAMPAIGN_QUERY_PARAM)?.trim() || null;
+  const [linkedCampaign, setLinkedCampaign] = useState<CoffeeCampaignOption | null>(null);
+  const buyQuery = linkedCampaignId
+    ? `?${COFFEE_CAMPAIGN_QUERY_PARAM}=${encodeURIComponent(linkedCampaignId)}`
+    : '';
+
+  useEffect(() => {
+    let active = true;
+    setLinkedCampaign(null);
+    if (!linkedCampaignId) return;
+    fetchCoffeeCampaigns()
+      .then((options) => {
+        if (active) setLinkedCampaign(options.find((c) => c.id === linkedCampaignId) ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [linkedCampaignId]);
 
   useEffect(() => {
     let active = true;
@@ -63,6 +89,16 @@ export function CoffeeShopPage() {
             decoding="async"
           />
         </header>
+
+        {linkedCampaign && (
+          <p
+            className="mt-6 rounded-2xl border border-[var(--af-teal-ink)]/30 bg-background p-4 text-sm"
+            data-testid="coffee-shop-linked-campaign"
+          >
+            Tu compra apoya <strong>{linkedCampaign.title}</strong>, de{' '}
+            <strong>{linkedCampaign.organizationName}</strong>.
+          </p>
+        )}
 
         <section aria-labelledby="coffee-shop-list" className="mt-8">
           <h2 id="coffee-shop-list" className="sr-only">
@@ -124,7 +160,7 @@ export function CoffeeShopPage() {
                       </p>
                     ) : (
                       <Link
-                        to={`/c/${item.code}`}
+                        to={`/c/${item.code}${buyQuery}`}
                         className="rounded-full bg-[var(--af-teal-ink)] px-4 py-2 text-center font-bold text-white"
                         data-testid={`coffee-buy-${item.code}`}
                       >

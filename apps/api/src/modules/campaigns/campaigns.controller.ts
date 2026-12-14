@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   type Campaign,
+  type CampaignCoffeeSummary,
   type CreateCampaignInput,
   type Paginated,
   Role,
@@ -62,6 +63,13 @@ export class CampaignsController {
   @Roles(...VIEW_ROLES)
   get(@Param('id', ParseUUIDPipe) id: string): Promise<Campaign> {
     return this.service.get(id);
+  }
+
+  /** Coffee sold for this campaign (bags and contribution), totals only. */
+  @Get(':id/coffee')
+  @Roles(...VIEW_ROLES)
+  coffee(@Param('id', ParseUUIDPipe) id: string): Promise<CampaignCoffeeSummary> {
+    return this.service.coffeeSummary(id);
   }
 
   @Patch(':id')
