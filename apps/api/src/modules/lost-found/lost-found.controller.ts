@@ -139,8 +139,10 @@ export class LostFoundController {
     return this.service.uploadPhoto(actor, file);
   }
 
+  // Cuenta también los intentos con errores del formulario; el tope real de
+  // spam es el de avisos activos (3 por persona) que aplica el servicio.
   @Post()
-  @Throttle({ default: { limit: 10, ttl: HOUR } })
+  @Throttle({ default: { limit: 20, ttl: HOUR } })
   create(
     @CurrentUser() actor: RequestUser,
     @Body(new ZodValidationPipe(createLostFoundReportSchema)) dto: CreateLostFoundReportInput,

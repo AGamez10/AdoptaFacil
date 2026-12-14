@@ -165,6 +165,7 @@ describe('production posture: disabled adapters and switched-off modules (R0-1, 
         resources: false,
         marketplace: false,
         volunteeringMinors: false,
+        lostFound: false,
       },
       googleSignIn: false,
     });
