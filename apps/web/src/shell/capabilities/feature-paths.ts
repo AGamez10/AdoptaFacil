@@ -32,6 +32,8 @@ const FEATURE_PATHS: ReadonlyArray<readonly [FeatureKey, readonly string[]]> = [
     ],
   ],
   ['reputation', ['/resenas', '/organizacion/resenas', '/plataforma/resenas']],
+  // Perdidos y encontrados: público, avisos propios y moderación.
+  ['lostFound', ['/perdidos', '/mis-avisos', '/plataforma/perdidos']],
 ];
 
 /** Public reviews page of an organization: /organizaciones/:slug/resenas. */

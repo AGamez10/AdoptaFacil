@@ -72,6 +72,15 @@ export const PUBLIC_NAV_GROUPS: PublicNavGroup[] = [
         to: '/adoptar',
         Icon: PawIcon,
       },
+      {
+        // En temporada de pólvora es lo que más se busca.
+        key: 'perdidos',
+        label: 'Perdidos y encontrados',
+        description: 'Avisos de mascotas perdidas y encontradas, con contacto protegido.',
+        to: '/perdidos',
+        Icon: PawIcon,
+        feature: 'lostFound',
+      },
     ],
   },
   {

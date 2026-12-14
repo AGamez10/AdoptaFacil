@@ -26,6 +26,11 @@ describe('featureForPath (Ola 1, R1-1)', () => {
     ['/resenas', 'reputation'],
     ['/organizaciones/patitas/resenas', 'reputation'],
     ['/plataforma/resenas', 'reputation'],
+    ['/perdidos', 'lostFound'],
+    ['/perdidos/123', 'lostFound'],
+    ['/perdidos/publicar', 'lostFound'],
+    ['/mis-avisos', 'lostFound'],
+    ['/plataforma/perdidos', 'lostFound'],
   ])('%s belongs to %s', (path, feature) => {
     expect(featureForPath(path)).toBe(feature);
   });
