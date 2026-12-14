@@ -73,6 +73,7 @@ escrito queda apagado):
 | `FEATURE_REPUTATION`            | `reputation`           | reseñas e indicadores públicos                                                                                            | `/resenas`, `/organizacion/resenas`, `/plataforma/resenas`, `/organizaciones/:slug/resenas` |
 | `FEATURE_RESOURCES`             | `resources`            | banco de recursos                                                                                                         | `/recursos`, `/ofrecer`, `/mis-ofertas`, `/organizacion/recursos`                           |
 | `FEATURE_MARKETPLACE`           | `marketplace`          | marketplace                                                                                                               | `/marketplace`, `/organizacion/marketplace`                                                 |
+| `FEATURE_LOST_FOUND`            | `lostFound`            | perdidos y encontrados: avisos, fotos, contacto protegido, reportes y su moderación                                       | `/perdidos`, `/mis-avisos`, `/plataforma/perdidos`                                          |
 | `FEATURE_VOLUNTEERING_MINORS`   | `volunteeringMinors`   | (solo se publica; el rechazo de menores es la tarea R2-7)                                                                 | —                                                                                           |
 
 Cómo funciona:

@@ -1,0 +1,69 @@
+// Module: lost-found · Perdidos y encontrados
+// Avisos de animales perdidos o encontrados (temporada de pólvora, sismos,
+// inundaciones). Detrás de FEATURE_LOST_FOUND. Ver docs/perdidos-y-encontrados.md.
+
+/// Aviso de un animal perdido o encontrado. Tenant-scoped (RLS ENABLE+FORCE+
+/// tenant_isolation) al tenant de quien lo publica (Persona u organización).
+/// La app solo puede INSERTAR y LEER bajo RLS; un trigger fuerza los valores
+/// seguros al nacer (activo, sin reportes, vence en 30 días). Cambiar el estado
+/// (volvió a casa, cerrar, renovar, ocultar) y leerlo en público pasa por
+/// funciones SECURITY DEFINER acotadas. El teléfono nunca sale en la vista pública.
+model LostFoundReport {
+  id                String    @id @default(uuid()) @db.Uuid
+  organizationId    String    @map("organization_id") @db.Uuid
+  createdByUserId   String    @map("created_by_user_id") @db.Uuid
+  /// 'person' | 'organization' — cómo se muestra quien publicó.
+  publisherType     String    @map("publisher_type")
+  /// Primer nombre de la persona que publicó (para mostrar en público).
+  publisherName     String    @map("publisher_name")
+  kind              String
+  species           String
+  petName           String?   @map("pet_name")
+  description       String
+  /// Señal particular: solo la ve quien publicó (verificar a quien llame).
+  privateDetail     String?   @map("private_detail")
+  department        String
+  city              String
+  neighborhood      String
+  happenedOn        DateTime  @map("happened_on") @db.Date
+  photoRefs         String[]  @default([]) @map("photo_refs")
+  contactName       String    @map("contact_name")
+  /// Se borra al cerrar o marcar "volvió a casa".
+  contactPhone      String?   @map("contact_phone")
+  status            String    @default("active")
+  flagCount         Int       @default(0) @map("flag_count")
+  moderationReason  String?   @map("moderation_reason")
+  moderatedByUserId String?   @map("moderated_by_user_id") @db.Uuid
+  moderatedAt       DateTime? @map("moderated_at")
+  expiresAt         DateTime  @map("expires_at")
+  closedAt          DateTime? @map("closed_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  flags        LostFoundReportFlag[]
+
+  @@index([organizationId])
+  @@index([status, kind, expiresAt])
+  @@map("lost_found_reports")
+}
+
+/// Reporte de la comunidad sobre un aviso (estafa, falso, ofensivo...).
+/// `organization_id` replica el del aviso. Se escribe solo vía función
+/// SECURITY DEFINER; uno por cuenta y aviso. Con 3 el aviso se oculta solo.
+model LostFoundReportFlag {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  reportId       String   @map("report_id") @db.Uuid
+  reporterUserId String   @map("reporter_user_id") @db.Uuid
+  reason         String
+  note           String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  report       LostFoundReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, reporterUserId])
+  @@index([organizationId])
+  @@map("lost_found_report_flags")
+}

@@ -343,6 +343,8 @@ export const envSchema = z.object({
   FEATURE_RESOURCES: featureFlag(),
   FEATURE_MARKETPLACE: featureFlag(),
   FEATURE_VOLUNTEERING_MINORS: featureFlag(),
+  // Perdidos y encontrados (avisos públicos de animales). OFF by default.
+  FEATURE_LOST_FOUND: featureFlag(),
   // Planes y suscripciones: OFF by default. While off every organization is
   // treated as plan `pro` (nothing gated, nothing charged); turning it on is
   // the owner's call once the subscription can actually be invoiced.

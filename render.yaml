@@ -144,6 +144,8 @@ services:
         value: 'false'
       - key: FEATURE_VOLUNTEERING_MINORS
         value: 'false'
+      - key: FEATURE_LOST_FOUND
+        value: 'false'
       # R1-3: saltos de proxy delante de la API (balanceador de Render = 1).
       # TODO(verificar en staging): comparar la IP que registra la API con la
       # IP real del cliente; si no coinciden, ajustar este número.

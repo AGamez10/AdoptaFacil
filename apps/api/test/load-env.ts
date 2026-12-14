@@ -27,6 +27,7 @@ for (const flag of [
   'FEATURE_REPUTATION',
   'FEATURE_RESOURCES',
   'FEATURE_MARKETPLACE',
+  'FEATURE_LOST_FOUND',
   // M13: firmas en reportes (apagado por defecto en producción; ver env.validation.ts).
   'REPORTS_SIGNATURES_ENABLED',
 ]) {

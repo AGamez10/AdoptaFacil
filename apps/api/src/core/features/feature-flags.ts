@@ -13,6 +13,7 @@ export const FEATURE_ENV_KEYS = {
   resources: 'FEATURE_RESOURCES',
   marketplace: 'FEATURE_MARKETPLACE',
   volunteeringMinors: 'FEATURE_VOLUNTEERING_MINORS',
+  lostFound: 'FEATURE_LOST_FOUND',
 } as const satisfies Record<FeatureKey, keyof Env>;
 
 export function readFeatureFlags(config: ConfigService<Env, true>): FeatureFlags {

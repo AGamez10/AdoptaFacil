@@ -27,6 +27,7 @@ export * from './marketplace';
 export * from './community';
 export * from './community-directory';
 export * from './community-business';
+export * from './lost-found';
 export * from './reputation';
 export * from './ledger';
 export * from './portals';

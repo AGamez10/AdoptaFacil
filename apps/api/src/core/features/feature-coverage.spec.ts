@@ -8,6 +8,7 @@ import { PublicCommunityServicesController } from '../../modules/community/commu
 import { OrgDonationsDashboardController } from '../../modules/dashboards/org-donations-dashboard.controller';
 import { DonationCertificatePublicController } from '../../modules/donations/donation-certificate-public.controller';
 import { DonationsModule } from '../../modules/donations/donations.module';
+import { LostFoundModule } from '../../modules/lost-found/lost-found.module';
 import { MarketplaceModule } from '../../modules/marketplace/marketplace.module';
 import { PaymentsModule } from '../../modules/payments/payments.module';
 import { ReputationModule } from '../../modules/reputation/reputation.module';
@@ -38,6 +39,7 @@ const MODULES: Array<[FeatureKey, object, Controller[]]> = [
   ['reputation', ReputationModule, []],
   ['resources', ResourcesModule, []],
   ['marketplace', MarketplaceModule, []],
+  ['lostFound', LostFoundModule, []],
 ];
 
 describe('feature flag coverage (R1-1)', () => {
