@@ -39,8 +39,8 @@ API: `GET /public/lost-found`, `GET /public/lost-found/:id`, `POST /lost-found/p
 
 ## Encenderlo
 
-1. Desplegar (la migración `20261214200000_lost_found_reports` se aplica sola).
-2. Poner `FEATURE_LOST_FOUND=true` en el entorno de la API y reiniciarla.
+1. Desplegar en el VPS (`docs/operacion/DESPLIEGUE_VPS.md`, sección "Actualizar"). La migración `20261214200000_lost_found_reports` la aplica el servicio `migrate` antes de que arranque la API.
+2. Poner `FEATURE_LOST_FOUND=true` en `deploy/api.env` y volver a correr el `docker compose ... up -d --wait` de esa sección.
 3. Asignar a alguien la revisión diaria de `/plataforma/perdidos` en temporada (24 y 31 de diciembre).
 
 ## Fuera de alcance, a propósito

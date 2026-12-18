@@ -1005,7 +1005,36 @@ export const PAGE_HELP: readonly PageHelp[] = [
     ],
   },
   {
-    match: /^\/plataforma\/(comunidad|servicios|resenas)/,
+    match: /^\/perdidos\/publicar/,
+    title: 'Publicar un aviso',
+    tips: [
+      'Pon fotos claras, el barrio y la fecha: es lo que más ayuda a reconocerlo.',
+      'Tu teléfono no sale en público: solo lo ve quien inicia sesión, y queda registrado.',
+      'El aviso dura 30 días; lo renuevas desde "Perdidos y encontrados" en tu menú.',
+    ],
+    related: [{ to: '/mis-avisos', label: 'Mis avisos' }],
+  },
+  {
+    match: /^\/perdidos/,
+    title: 'Perdidos y encontrados',
+    tips: [
+      'Nunca pagues por adelantado para "recuperar" un animal: así funcionan las estafas.',
+      'Si algo te parece falso, usa "Reportar" en el aviso.',
+      'Descarga el cartel o compártelo por WhatsApp para que llegue más lejos.',
+    ],
+    related: [{ to: '/perdidos/publicar', label: 'Publicar un aviso' }],
+  },
+  {
+    match: /^\/mis-avisos/,
+    title: 'Mis avisos',
+    tips: [
+      'Cuando el animal vuelva a casa, márcalo: el teléfono deja de mostrarse.',
+      'Renueva el aviso si sigues buscando; si no, ciérralo.',
+    ],
+    related: [{ to: '/perdidos/publicar', label: 'Publicar otro aviso' }],
+  },
+  {
+    match: /^\/plataforma\/(comunidad|servicios|resenas|perdidos)/,
     title: 'Moderación',
     tips: ['Revisa lo nuevo o lo reportado antes de que aparezca en público.'],
   },

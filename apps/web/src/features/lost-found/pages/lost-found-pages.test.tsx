@@ -101,7 +101,9 @@ describe('LostFoundPage — /perdidos', () => {
   it('is not found when the module is off', async () => {
     stubFetch(() => ({ items: [], total: 0, limit: 24, offset: 0 }));
     renderShell({ route: '/perdidos', capabilities: CLOSED_CAPABILITIES });
-    expect(await screen.findByText(/no (existe|encontramos)/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/página no encontrada|no (existe|encontramos)/i),
+    ).toBeInTheDocument();
     expect(OPEN_CAPABILITIES.features.lostFound).toBe(true);
   });
 });

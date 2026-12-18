@@ -204,6 +204,15 @@ const SELF_SERVICE = new Set([
   'DELETE /community/comments/:id',
   'DELETE /community/pets/:id',
   'DELETE /community/posts/:id',
+  // Perdidos y encontrados: avisos propios (el servicio exige persona, u
+  // Owner/Administrator/Operator en la organización), contacto con sesión y
+  // auditado, y reportes (uno por cuenta). Ver docs/perdidos-y-encontrados.md.
+  'GET /lost-found/:id/contact',
+  'GET /lost-found/mine',
+  'PATCH /lost-found/:id',
+  'POST /lost-found',
+  'POST /lost-found/:id/flag',
+  'POST /lost-found/photos',
 ]);
 
 /** Lo único que escribe un auditor de solo lectura: registrar SU firma de
