@@ -11,7 +11,7 @@ Es la primera barrera (el rol). Las reglas que dependen de datos (firmante desig
 prueban las suites de integración. El resumen en palabras está en
 `docs/seguridad/roles-y-organizaciones.md`, sección 9.
 
-Rutas: 501. Con `@Roles`: 314. Autenticadas sin `@Roles` (cada una revisada): 98. Públicas: 89.
+Rutas: 511. Con `@Roles`: 316. Autenticadas sin `@Roles` (cada una revisada): 104. Públicas: 91.
 
 | Ruta | Prop. | Admin | Oper. | Vet. | Vol. | Temp. | Audit. | P.Admin | P.Super | Otro acceso |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | --- |
@@ -196,6 +196,12 @@ Rutas: 501. Con `@Roles`: 314. Autenticadas sin `@Roles` (cada una revisada): 98
 | `GET /legal/me` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
 | `POST /legal/me/acceptances` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
 | `POST /legal/me/revocations` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
+| `POST /lost-found` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
+| `PATCH /lost-found/:id` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
+| `GET /lost-found/:id/contact` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
+| `POST /lost-found/:id/flag` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
+| `GET /lost-found/mine` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
+| `POST /lost-found/photos` |  |  |  |  |  |  |  |  |  | cualquier cuenta (sin `@Roles`) |
 | `GET /marketplace/products` | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `POST /marketplace/products` | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `GET /marketplace/products/:id` | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
@@ -331,6 +337,8 @@ Rutas: 501. Con `@Roles`: 314. Autenticadas sin `@Roles` (cada una revisada): 98
 | `POST /platform/email-templates/:event/preview` |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `POST /platform/email-templates/:event/test-send` |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `POST /platform/email-templates/:event/versions` |  |  |  |  |  |  |  | ✓ | ✓ |  |
+| `GET /platform/lost-found` |  |  |  |  |  |  |  | ✓ | ✓ |  |
+| `PATCH /platform/lost-found/:id/moderate` |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `GET /platform/organizations` |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `GET /platform/organizations/:id/plan` |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `PUT /platform/organizations/:id/plan` |  |  |  |  |  |  |  | ✓ | ✓ |  |
@@ -397,6 +405,8 @@ Rutas: 501. Con `@Roles`: 314. Autenticadas sin `@Roles` (cada una revisada): 98
 | `POST /public/email/unsubscribe` |  |  |  |  |  |  |  |  |  | pública |
 | `GET /public/hero-banner` |  |  |  |  |  |  |  |  |  | pública |
 | `GET /public/legal/documents` |  |  |  |  |  |  |  |  |  | pública |
+| `GET /public/lost-found` |  |  |  |  |  |  |  |  |  | pública |
+| `GET /public/lost-found/:id` |  |  |  |  |  |  |  |  |  | pública |
 | `GET /public/marketplace/products` |  |  |  |  |  |  |  |  |  | pública |
 | `GET /public/marketplace/products/:id` |  |  |  |  |  |  |  |  |  | pública |
 | `GET /public/network` |  |  |  |  |  |  |  |  |  | pública |

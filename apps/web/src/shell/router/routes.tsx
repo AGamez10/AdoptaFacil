@@ -161,6 +161,12 @@ const ServicesDirectoryPage = lazyPage(loadCommunity, 'ServicesDirectoryPage');
 const BusinessAlliesPage = lazyPage(loadCommunity, 'BusinessAlliesPage');
 const AdopterBenefitsPage = lazyPage(loadCommunity, 'AdopterBenefitsPage');
 const ServicesModerationPage = lazyPage(loadCommunity, 'ServicesModerationPage');
+const loadLostFound = () => import('../../features/lost-found');
+const LostFoundPage = lazyPage(loadLostFound, 'LostFoundPage');
+const LostFoundDetailPage = lazyPage(loadLostFound, 'LostFoundDetailPage');
+const PublishLostFoundPage = lazyPage(loadLostFound, 'PublishLostFoundPage');
+const MyLostFoundPage = lazyPage(loadLostFound, 'MyLostFoundPage');
+const LostFoundModerationPage = lazyPage(loadLostFound, 'LostFoundModerationPage');
 const loadAnimals = () => import('../../features/animals');
 const AnimalsPage = lazyPage(loadAnimals, 'AnimalsPage');
 const RemindersInboxPage = lazyPage(loadAnimals, 'RemindersInboxPage');
@@ -487,6 +493,11 @@ export function AppRoutes() {
           {/* Voluntariados PÚBLICOS (PR #43, M08 RF18): jornadas activas de todas
           las organizaciones, sin sesión. Inscribirse lleva a /voluntariado. */}
           <Route path="/voluntariados" element={<PublicVolunteeringPage />} />
+          {/* Perdidos y encontrados · PÚBLICO (sin sesión): avisos activos sin
+          teléfono. Publicar (/perdidos/publicar) y /mis-avisos van abajo, bajo
+          RequireAuth; la ruta estática gana sobre `:id`. */}
+          <Route path="/perdidos" element={<LostFoundPage />} />
+          <Route path="/perdidos/:id" element={<LostFoundDetailPage />} />
           {/* Public reputation indicators for ONE organization (M12, RF23, S-7) —
           no auth required to read; an authenticated visitor sees a "leave a
           review" form here instead of on a separate route. */}
@@ -686,6 +697,11 @@ export function AppRoutes() {
                 {/* Beneficios por adoptar (quien adoptó): códigos de un solo uso. */}
                 <Route path="beneficios" element={<AdopterBenefitsPage />} />
                 <Route path="mis-mascotas" element={<MyPetsPage />} />
+                {/* Perdidos y encontrados · sin `@Roles` en el backend: una Persona
+                publica en su tenant y, en una organización, el servidor exige
+                Owner/Administrator/Operator (403 si no). */}
+                <Route path="perdidos/publicar" element={<PublishLostFoundPage />} />
+                <Route path="mis-avisos" element={<MyLostFoundPage />} />
                 {/* M05/RF14 (F-3) · certificado de donación REAL, leído por donationId
               (nav-state) desde el recibo real de la donación. */}
                 <Route path="certificado" element={<CertificateEmissionPage />} />
@@ -960,6 +976,14 @@ export function AppRoutes() {
                   element={
                     <RequireRoles roles={COMMUNITY_MODERATION_ROLES}>
                       <CommunityModerationPage />
+                    </RequireRoles>
+                  }
+                />
+                <Route
+                  path="plataforma/perdidos"
+                  element={
+                    <RequireRoles roles={COMMUNITY_MODERATION_ROLES}>
+                      <LostFoundModerationPage />
                     </RequireRoles>
                   }
                 />

@@ -19,6 +19,9 @@ export const FEATURE_KEYS = [
   'resources',
   'marketplace',
   'volunteeringMinors',
+  /** Perdidos y encontrados: avisos públicos de animales perdidos o
+   *  encontrados. Independiente de `community`. */
+  'lostFound',
 ] as const;
 
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
@@ -56,6 +59,7 @@ export const CLOSED_CAPABILITIES: PublicCapabilities = {
     resources: false,
     marketplace: false,
     volunteeringMinors: false,
+    lostFound: false,
   },
   googleSignIn: false,
 };

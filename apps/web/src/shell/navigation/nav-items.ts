@@ -116,6 +116,9 @@ export const CUSTODY_VIEW_ROLES = [
 /** Planes y suscripciones · copiado VERBATIM del `@Roles` de `GET /org/plan`:
  *  el plan y su cobro son asunto del Owner/Administrator. */
 export const ORG_PLAN_ROLES = [Role.Owner, Role.Administrator] as const;
+/** Quién publica avisos de perdidos y encontrados en nombre de la organización
+ *  (LostFoundService: Owner/Administrator/Operator). */
+export const LOST_FOUND_ORG_ROLES = [Role.Owner, Role.Administrator, Role.Operator] as const;
 
 /** Equipo de la organización: `@Roles` de MembersController e InvitationsController. */
 export const ORG_MEMBERS_ROLES = [Role.Owner, Role.Administrator] as const;
@@ -505,6 +508,16 @@ const leaf = {
   misMascotas: { path: '/mis-mascotas', label: 'Mis mascotas', icon: PawIcon },
   miNegocio: { path: '/mi-negocio', label: 'Mi negocio', icon: ShoppingBagIcon },
   beneficios: { path: '/beneficios', label: 'Beneficios por adoptar', icon: HeartIcon },
+  // Perdidos y encontrados: avisos propios (persona, o la fundación con los
+  // animales que recibe). Sin roles en el menú: el servidor exige
+  // Owner/Administrator/Operator en una organización. Lo público vive en /perdidos.
+  misAvisos: { path: '/mis-avisos', label: 'Perdidos y encontrados', icon: PawIcon },
+  avisosOrganizacion: {
+    path: '/mis-avisos',
+    label: 'Perdidos y encontrados',
+    icon: PawIcon,
+    roles: LOST_FOUND_ORG_ROLES,
+  },
   campanas: {
     path: '/organizacion/campanas',
     label: 'Campañas',
@@ -559,6 +572,13 @@ const leaf = {
     path: '/plataforma/comunidad',
     label: 'Moderación de comunidad',
     icon: ChatIcon,
+    roles: COMMUNITY_MODERATION_ROLES,
+  },
+  // Perdidos y encontrados · avisos reportados u ocultos.
+  moderacionPerdidos: {
+    path: '/plataforma/perdidos',
+    label: 'Perdidos y encontrados',
+    icon: PawIcon,
     roles: COMMUNITY_MODERATION_ROLES,
   },
   directorioServicios: {
@@ -626,6 +646,7 @@ export const personaNavItems: NavItem[] = [
   leaf.misSolicitudes,
   leaf.misSeguimientos,
   leaf.misAnimales,
+  leaf.misAvisos,
   {
     path: '/apadrinar',
     label: 'Apadrinamientos',
@@ -720,7 +741,14 @@ export const navSections: NavSection[] = [
     id: 'animales',
     label: 'Animales y adopciones',
     defaultOpen: true,
-    items: [leaf.animales, leaf.adopciones, leaf.reportesAnimales, leaf.custodia, leaf.anuncios],
+    items: [
+      leaf.animales,
+      leaf.adopciones,
+      leaf.reportesAnimales,
+      leaf.custodia,
+      leaf.anuncios,
+      leaf.avisosOrganizacion,
+    ],
   },
   {
     id: 'recaudacion',
@@ -768,7 +796,12 @@ export const navSections: NavSection[] = [
   {
     id: 'plataforma-moderacion',
     label: 'Moderación',
-    items: [leaf.moderacionComunidad, leaf.directorioServicios, leaf.moderacionResenas],
+    items: [
+      leaf.moderacionComunidad,
+      leaf.moderacionPerdidos,
+      leaf.directorioServicios,
+      leaf.moderacionResenas,
+    ],
   },
   {
     id: 'plataforma',

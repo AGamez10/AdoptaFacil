@@ -229,6 +229,7 @@ describe('module feature flags (R1-1)', () => {
     expect(env.FEATURE_RESOURCES).toBe(false);
     expect(env.FEATURE_MARKETPLACE).toBe(false);
     expect(env.FEATURE_VOLUNTEERING_MINORS).toBe(false);
+    expect(env.FEATURE_LOST_FOUND).toBe(false);
   });
 
   it('turn on only for the exact string "true" (fail closed)', () => {

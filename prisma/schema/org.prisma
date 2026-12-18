@@ -93,6 +93,9 @@ model Organization {
   memberPermissionGrants       MemberPermissionGrant[]
   teamAssignments              TeamAssignment[]
   animalCareLogs               AnimalCareLog[]
+  // Perdidos y encontrados. See lost-found.prisma.
+  lostFoundReports             LostFoundReport[]
+  lostFoundReportFlags         LostFoundReportFlag[]
 
   @@index([status])
   @@map("organizations")

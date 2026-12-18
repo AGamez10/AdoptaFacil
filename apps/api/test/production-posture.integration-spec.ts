@@ -31,6 +31,7 @@ const POSTURE: Record<string, string> = {
   FEATURE_RESOURCES: 'false',
   FEATURE_MARKETPLACE: 'false',
   FEATURE_VOLUNTEERING_MINORS: 'false',
+  FEATURE_LOST_FOUND: 'false',
 };
 
 const ORG_ID = '00000000-0000-4000-8000-000000000001';
@@ -68,6 +69,9 @@ const SWITCHED_OFF: Array<[string, 'get' | 'post', string]> = [
   ['resources', 'get', `/resources/deliveries/${ID}/evidences`],
   ['marketplace', 'get', '/public/marketplace/products'],
   ['marketplace', 'get', '/marketplace/products'],
+  ['lostFound', 'get', '/public/lost-found'],
+  ['lostFound', 'get', '/lost-found/mine'],
+  ['lostFound', 'get', '/platform/lost-found'],
 ];
 
 describe('production posture: disabled adapters and switched-off modules (R0-1, R1-1)', () => {
@@ -161,6 +165,7 @@ describe('production posture: disabled adapters and switched-off modules (R0-1, 
         resources: false,
         marketplace: false,
         volunteeringMinors: false,
+        lostFound: false,
       },
       googleSignIn: false,
     });

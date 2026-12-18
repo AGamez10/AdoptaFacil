@@ -26,6 +26,7 @@ import { AnimalsModule } from './modules/animals/animals.module';
 import { CampaignsModule } from './modules/campaigns/campaigns.module';
 import { SeoModule } from './modules/seo/seo.module';
 import { CommunityModule } from './modules/community/community.module';
+import { LostFoundModule } from './modules/lost-found/lost-found.module';
 import { DashboardsModule } from './modules/dashboards/dashboards.module';
 import { ConsentsModule } from './modules/consents/consents.module';
 import { PrivacyModule } from './modules/privacy/privacy.module';
@@ -127,6 +128,7 @@ import { RedisModule } from './redis/redis.module';
     CoffeeModule,
     // M11 · comunidad: publicaciones, comentarios, likes y moderación (Ola 3, F-8).
     CommunityModule,
+    LostFoundModule,
     // M08 · voluntariado + servicio social estudiantil (RF18/RF19, Ola 3, S-6).
     VolunteeringModule,
     TeamModule,
