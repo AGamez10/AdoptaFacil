@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { GuidePage, GuidesIndexPage } from '../features/guias';
-import { GUIDES } from './guides';
+import { ADOPTION_GUIDES as GUIDES } from './guides';
 import { adoptDescription, adoptTitle, animalDescription, animalTitle } from './page-meta.js';
 import { breadcrumbLd, useSeo } from './seo';
 
@@ -89,7 +89,7 @@ describe('page-meta (shared with the build prerender)', () => {
 });
 
 describe('Guías públicas', () => {
-  it('lists every guide with a link to it', () => {
+  it('lists every adoption guide with a link to it', () => {
     renderGuides('/guias');
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
     for (const guide of GUIDES) {

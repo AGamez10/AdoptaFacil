@@ -284,3 +284,133 @@
   margin: 0;
   font-size: 1.75rem;
 }
+
+/* Centro ciudadano: plantilla, fuentes y enlaces cruzados */
+
+.crosslink {
+  margin: 0 0 1.5rem;
+  color: var(--af-ink-soft);
+
+  a {
+    font-weight: var(--fw-bold);
+    color: var(--af-teal-ink);
+  }
+}
+
+.template {
+  margin-top: 3rem;
+  border: 1px solid var(--af-line);
+  border-radius: var(--af-r-block);
+  background: var(--af-paper);
+  padding: 1.5rem;
+
+  h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.5rem;
+  }
+}
+
+.template__note {
+  margin: 0 0 1.25rem;
+  color: var(--af-ink-soft);
+}
+
+.template__grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-weight: var(--fw-bold);
+  }
+
+  input,
+  textarea {
+    border: 1px solid var(--af-line);
+    border-radius: 0.75rem;
+    background: #fff;
+    padding: 0.65rem 0.8rem;
+    font: inherit;
+    font-weight: normal;
+    color: var(--af-ink);
+  }
+}
+
+.template__wide {
+  grid-column: 1 / -1;
+}
+
+.template__preview {
+  margin: 1.5rem 0;
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  border-radius: 0.75rem;
+  background: #fff;
+  padding: 1rem;
+  font-family: inherit;
+  line-height: 1.6;
+}
+
+.template__secondary {
+  min-height: 3rem;
+  border: 1px solid var(--af-line);
+  border-radius: var(--r-full);
+  background: transparent;
+  padding: 0 1.4rem;
+  font-weight: var(--fw-bold);
+  color: var(--af-ink);
+  cursor: pointer;
+}
+
+.sources {
+  ul {
+    list-style: disc;
+  }
+
+  margin-top: 3rem;
+  border-top: 1px solid var(--af-line);
+  padding-top: 1.5rem;
+  color: var(--af-ink-soft);
+
+  h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.25rem;
+    color: var(--af-ink);
+  }
+
+  h3 {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 1.05rem;
+    color: var(--af-ink);
+  }
+
+  ul {
+    margin: 0 0 1rem;
+    padding-left: 1.25rem;
+    line-height: 1.6;
+  }
+
+  a {
+    color: var(--af-teal-ink);
+  }
+}
+
+.principles {
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: disc;
+
+  &:is(ol) {
+    list-style: decimal;
+  }
+
+  line-height: 1.7;
+
+  li {
+    margin-bottom: 0.5rem;
+  }
+}

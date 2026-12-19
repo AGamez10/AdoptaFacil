@@ -1,6 +1,15 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { PublicFooter, PublicNavbar } from '../../../shell/layout';
-import { findGuide, GUIDES, guidePath, type GuideLink } from '../../../seo/guides';
+import {
+  findGuide,
+  GUIDES,
+  guidePath,
+  RECTIFICATION_EMAIL,
+  type Guide,
+  type GuideLink,
+} from '../../../seo/guides';
+import { GuideCtaCallout } from '../components/guide-cta';
+import { GuideTemplateForm } from '../components/guide-template-form';
 import { articleLd, breadcrumbLd, faqLd, useSeo } from '../../../seo/seo';
 import styles from './guides.module.scss';
 
@@ -17,11 +26,64 @@ function Links({ links }: { links?: GuideLink[] }) {
   );
 }
 
+const colombiaDay = (day: string) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString('es-CO', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'America/Bogota',
+  });
+
+/** Dónde vive cada tipo de guía en la ruta de navegación. */
+function hubOf(guide: Guide | undefined) {
+  return guide?.kind === 'ciudadana'
+    ? { name: 'Centro ciudadano', path: '/ciudadano' }
+    : { name: 'Guías', path: '/guias' };
+}
+
+/** Fuentes, correcciones y canal de rectificación (política editorial). */
+function Accountability({ guide }: { guide: Guide }) {
+  if (guide.kind !== 'ciudadana') return null;
+  return (
+    <section className={styles.sources} aria-labelledby="sources-title">
+      <h2 id="sources-title">Fuentes</h2>
+      <ul>
+        {(guide.sources ?? []).map((source) => (
+          <li key={source.url}>
+            <a href={source.url} target="_blank" rel="noopener noreferrer">
+              {source.label}
+            </a>{' '}
+            <span>(consultada el {colombiaDay(source.accessedAt)})</span>
+          </li>
+        ))}
+      </ul>
+      {guide.corrections && guide.corrections.length > 0 && (
+        <>
+          <h3>Correcciones</h3>
+          <ul>
+            {guide.corrections.map((item) => (
+              <li key={`${item.date}-${item.what}`}>
+                {colombiaDay(item.date)}: {item.what}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p>
+        Esta guía es informativa y no reemplaza la asesoría de un abogado. ¿Encontraste un error?
+        Escríbenos a <a href={`mailto:${RECTIFICATION_EMAIL}`}>{RECTIFICATION_EMAIL}</a>. Lee
+        nuestra <Link to="/ciudadano#politica-editorial">política editorial</Link>.
+      </p>
+    </section>
+  );
+}
+
 /** Guía pública (/guias/:slug) con preguntas frecuentes y datos estructurados. */
 export function GuidePage() {
   const { slug } = useParams();
   const guide = findGuide(slug);
   const path = guide ? guidePath(guide.slug) : '/guias';
+  const hub = hubOf(guide);
 
   useSeo({
     title: guide?.title,
@@ -32,23 +94,16 @@ export function GuidePage() {
       ? [
           articleLd({ ...guide, path }),
           faqLd(guide.faq),
-          breadcrumbLd([
-            { name: 'Inicio', path: '/' },
-            { name: 'Guías', path: '/guias' },
-            { name: guide.title, path },
-          ]),
+          breadcrumbLd([{ name: 'Inicio', path: '/' }, hub, { name: guide.title, path }]),
         ]
       : [],
   });
 
   if (!guide) return <Navigate to="/guias" replace />;
-  const others = GUIDES.filter((item) => item.slug !== guide.slug).slice(0, 3);
-  const updated = new Date(`${guide.updated}T12:00:00Z`).toLocaleDateString('es-CO', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'America/Bogota',
-  });
+  const others = GUIDES.filter(
+    (item) => item.slug !== guide.slug && item.kind === guide.kind,
+  ).slice(0, 3);
+  const updated = colombiaDay(guide.updated);
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--af-cream)] text-[var(--af-ink)]">
@@ -62,7 +117,7 @@ export function GuidePage() {
                   <Link to="/">Inicio</Link>
                 </li>
                 <li>
-                  <Link to="/guias">Guías</Link>
+                  <Link to={hub.path}>{hub.name}</Link>
                 </li>
                 <li>
                   <span aria-current="page">{guide.title}</span>
@@ -94,13 +149,11 @@ export function GuidePage() {
               ))}
             </section>
 
-            <aside className={styles.callout}>
-              <p className={styles.callout__title}>¿Listo para conocerlos?</p>
-              <p>Perros y gatos de organizaciones de todo el país esperan un hogar.</p>
-              <Link to="/adoptar/perros" className={styles.callout__button}>
-                Ver perros en adopción
-              </Link>
-            </aside>
+            {guide.template && <GuideTemplateForm template={guide.template} />}
+
+            <Accountability guide={guide} />
+
+            <GuideCtaCallout cta={guide.kind === 'ciudadana' ? guide.cta : undefined} />
           </div>
         </article>
 

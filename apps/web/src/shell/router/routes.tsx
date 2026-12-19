@@ -29,6 +29,7 @@ import {
 } from '../navigation';
 import { AdoptPage, GeneralPortalPage } from '../../features/catalog';
 import { GuidePage, GuidesIndexPage } from '../../features/guias';
+import { CitizenHubPage, RegisterShelterPage, ShortLinkPage } from '../../features/ciudadano';
 import { HomePage, NotFoundPage } from '../../features/_layout';
 import {
   CompleteProfilePage,
@@ -224,6 +225,11 @@ export function AppRoutes() {
           {/* Guías públicas de adopción (SEO, rediseño 2026-10). */}
           <Route path="/guias" element={<GuidesIndexPage />} />
           <Route path="/guias/:slug" element={<GuidePage />} />
+          {/* Centro ciudadano (2026-12): guías con fuentes públicas, campaña
+          "Registra tu refugio" y enlaces cortos /v/:slug para los videos. */}
+          <Route path="/ciudadano" element={<CitizenHubPage />} />
+          <Route path="/registra-tu-refugio" element={<RegisterShelterPage />} />
+          <Route path="/v/:slug" element={<ShortLinkPage />} />
           {/* Public auth screens */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />

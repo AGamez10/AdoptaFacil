@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { PublicFooter, PublicNavbar } from '../../../shell/layout';
 import { DogMascot } from '../../landing/components/illustrations';
 import { STATIC_PAGES } from '../../../seo/page-meta.js';
-import { GUIDES, guidePath } from '../../../seo/guides';
+import { ADOPTION_GUIDES as GUIDES, guidePath } from '../../../seo/guides';
 import { breadcrumbLd, itemListLd, useSeo } from '../../../seo/seo';
 import styles from './guides.module.scss';
 
@@ -40,6 +40,10 @@ export function GuidesIndexPage() {
           </div>
         </header>
         <div className={styles.container}>
+          <p className={styles.crosslink}>
+            ¿Buscas cómo denunciar maltrato, pedir una historia clínica o hacer un derecho de
+            petición? Visita el <Link to="/ciudadano">Centro ciudadano</Link>.
+          </p>
           <ul className={styles.list}>
             {GUIDES.map((guide, index) => (
               <li key={guide.slug} className={styles.item} data-tone={TONES[index % TONES.length]}>
