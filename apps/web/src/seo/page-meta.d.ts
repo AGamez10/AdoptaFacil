@@ -22,6 +22,6 @@ export declare function animalDescription(
   city: string | null | undefined,
 ): string;
 export declare const STATIC_PAGES: Record<
-  '/' | '/campanas' | '/guias',
+  '/' | '/campanas' | '/guias' | '/ciudadano' | '/registra-tu-refugio',
   { title: string; description: string }
 >;

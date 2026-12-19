@@ -105,4 +105,14 @@ export const STATIC_PAGES = {
     description:
       'Guías claras para adoptar un perro en Colombia y cuidarlo después: pasos, requisitos, primeros días, cachorros y perros adultos.',
   },
+  '/ciudadano': {
+    title: 'Centro ciudadano de protección animal',
+    description:
+      'Guías prácticas con fuentes públicas: cómo denunciar maltrato animal en Bogotá, hacer un derecho de petición, pedir la historia clínica de tu mascota y registrar una fundación.',
+  },
+  '/registra-tu-refugio': {
+    title: 'Registra tu refugio gratis',
+    description:
+      'Refugios, fundaciones y rescatistas de Colombia: tu página web, catálogo de adopción, contratos y libro público de donaciones, gratis. También si aún no estás formalizado.',
+  },
 };

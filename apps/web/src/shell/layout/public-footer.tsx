@@ -62,6 +62,9 @@ export function PublicFooter() {
             <Link to="/guias" className={styles.footer__link}>
               Guías para adoptar
             </Link>
+            <Link to="/ciudadano" className={styles.footer__link}>
+              Centro ciudadano
+            </Link>
             <Link to="/campanas" className={styles.footer__link}>
               Campañas
             </Link>
@@ -86,7 +89,7 @@ export function PublicFooter() {
             <Link to="/#organizaciones" className={styles.footer__link}>
               Para organizaciones
             </Link>
-            <Link to="/register" className={styles.footer__link}>
+            <Link to="/registra-tu-refugio" className={styles.footer__link}>
               Registrar mi organización
             </Link>
             <Link to="/login" className={styles.footer__link}>

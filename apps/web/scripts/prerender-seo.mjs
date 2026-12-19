@@ -29,7 +29,21 @@ import {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
-const guides = JSON.parse(await readFile(join(root, 'src/seo/guides.json'), 'utf8'));
+const adoptionGuides = JSON.parse(await readFile(join(root, 'src/seo/guides.json'), 'utf8')).map(
+  (g) => ({ ...g, kind: 'adopcion' }),
+);
+const citizenGuides = JSON.parse(
+  await readFile(join(root, 'src/seo/citizen-guides.json'), 'utf8'),
+).map((g) => ({ ...g, kind: 'ciudadana' }));
+const guides = [...adoptionGuides, ...citizenGuides];
+
+/** Destino del llamado a la acción de cada guía (igual que `guide-cta.tsx`). */
+const CTA_LINKS = {
+  adopt: ['Ver animales en adopción', '/adoptar'],
+  register_org: ['Registra tu refugio', '/registra-tu-refugio'],
+  foster_interest: ['Crea tu cuenta y ofrece tu ayuda', '/register'],
+  volunteer: ['Crea tu cuenta y ofrece tu ayuda', '/register'],
+};
 
 const SITE_NAME = 'AdoptaFácil';
 const SITE_URL = (process.env.SITE_URL || process.env.VITE_SITE_URL || '').replace(/\/+$/, '');
@@ -246,11 +260,57 @@ function buildPages(animals) {
     ],
     heading: 'Todo lo que necesitas para adoptar bien.',
     text: guidesMeta.description,
-    links: guides.map((g) => [g.title, `/guias/${g.slug}`]),
+    links: [
+      ...adoptionGuides.map((g) => [g.title, `/guias/${g.slug}`]),
+      ['Centro ciudadano', '/ciudadano'],
+    ],
     priority: '0.8',
   });
+
+  const citizenMeta = STATIC_PAGES['/ciudadano'];
+  pages.push({
+    path: '/ciudadano',
+    ...citizenMeta,
+    jsonLd: [
+      breadcrumb([
+        ['Inicio', '/'],
+        ['Centro ciudadano', '/ciudadano'],
+      ]),
+    ],
+    heading: 'Qué hacer, a quién acudir y cómo pedirlo.',
+    text: citizenMeta.description,
+    links: [
+      ...citizenGuides.map((g) => [g.title, `/guias/${g.slug}`]),
+      ['Registra tu refugio', '/registra-tu-refugio'],
+    ],
+    priority: '0.8',
+  });
+
+  const shelterMeta = STATIC_PAGES['/registra-tu-refugio'];
+  pages.push({
+    path: '/registra-tu-refugio',
+    ...shelterMeta,
+    jsonLd: [
+      breadcrumb([
+        ['Inicio', '/'],
+        ['Registra tu refugio', '/registra-tu-refugio'],
+      ]),
+    ],
+    heading: 'Registra tu refugio. Es gratis.',
+    text: shelterMeta.description,
+    links: [
+      ['Crear la cuenta de mi organización', '/register'],
+      [
+        'Cómo registrar una fundación',
+        '/guias/como-registrar-una-fundacion-animalista-en-colombia',
+      ],
+    ],
+    priority: '0.8',
+  });
+
   for (const g of guides) {
     const path = `/guias/${g.slug}`;
+    const hub = g.kind === 'ciudadana' ? ['Centro ciudadano', '/ciudadano'] : ['Guías', '/guias'];
     pages.push({
       path,
       title: g.title,
@@ -278,15 +338,16 @@ function buildPages(animals) {
             acceptedAnswer: { '@type': 'Answer', text: item.a },
           })),
         },
-        breadcrumb([
-          ['Inicio', '/'],
-          ['Guías', '/guias'],
-          [g.title, path],
-        ]),
+        breadcrumb([['Inicio', '/'], hub, [g.title, path]]),
       ],
       heading: g.title,
       text: `${g.intro} ${g.sections.map((s) => `${s.heading}. ${s.paragraphs.join(' ')}`).join(' ')}`,
-      links: [['Ver perros en adopción', '/adoptar/perros']],
+      links: [
+        g.kind === 'ciudadana'
+          ? CTA_LINKS[g.cta ?? 'adopt']
+          : ['Ver perros en adopción', '/adoptar/perros'],
+        ...(g.sources ?? []).map((source) => [`Fuente: ${source.label}`, source.url]),
+      ],
       priority: '0.8',
     });
   }
@@ -336,6 +397,8 @@ const PRIVATE_PATHS = [
   '/donaciones-recibidas',
   '/certificado',
   '/plataforma',
+  // Enlaces cortos de los videos: solo redirigen, no son contenido.
+  '/v/',
 ];
 
 async function main() {

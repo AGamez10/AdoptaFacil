@@ -1,0 +1,354 @@
+[
+  {
+    "slug": "como-registrar-una-fundacion-animalista-en-colombia",
+    "title": "Cómo registrar una fundación animalista en Colombia",
+    "description": "Los pasos para formalizar un refugio o un grupo de rescate como fundación en Colombia: acta y estatutos, Cámara de Comercio, RUT, vigilancia y cuentas claras.",
+    "updated": "2026-12-19",
+    "jurisdiction": "nacional",
+    "cta": "register_org",
+    "intro": "Muchos refugios empiezan como una persona que rescata en su casa y, con los años, cuidan a decenas de animales. Formalizarse como fundación permite abrir una cuenta a nombre de la organización, recibir donaciones con soporte y hablar de igual a igual con empresas y entidades. Esta guía resume el camino general. No reemplaza la asesoría de un abogado o un contador, y los requisitos exactos los confirma la Cámara de Comercio de tu ciudad.",
+    "sections": [
+      {
+        "heading": "1. Define para qué existe la fundación",
+        "paragraphs": [
+          "Escribe en pocas líneas el objeto: por ejemplo, rescatar, rehabilitar y dar en adopción perros y gatos, y promover la tenencia responsable. Un objeto claro facilita los estatutos, la cuenta bancaria y, más adelante, el régimen tributario especial.",
+          "Decide también quiénes la fundan, dónde tendrá su domicilio y quién será el representante legal."
+        ]
+      },
+      {
+        "heading": "2. Redacta el acta de constitución y los estatutos",
+        "paragraphs": [
+          "Las entidades sin ánimo de lucro se constituyen con un documento privado: el acta de constitución, firmada por los fundadores, y los estatutos, que son las reglas de la fundación. Ambos son requisitos para inscribirla en la Cámara de Comercio.",
+          "Los estatutos suelen incluir el nombre, el domicilio, el objeto, el patrimonio inicial, los órganos de dirección y cómo se eligen, el representante legal, la duración y qué pasa con los bienes si la fundación se disuelve."
+        ]
+      },
+      {
+        "heading": "3. Inscríbela en la Cámara de Comercio",
+        "paragraphs": [
+          "Con el acta y los estatutos, la fundación se inscribe en la Cámara de Comercio de su domicilio principal. Desde ese registro tiene personería jurídica y puede pedir su certificado de existencia y representación legal.",
+          "Pregunta en la Cámara por las tarifas vigentes y por si puedes hacer el trámite en línea."
+        ]
+      },
+      {
+        "heading": "4. Saca el RUT y abre una cuenta a nombre de la fundación",
+        "paragraphs": [
+          "La fundación necesita su Registro Único Tributario (RUT) ante la DIAN. Con el RUT y el certificado de la Cámara puedes abrir una cuenta bancaria a nombre de la organización, separada de la tuya.",
+          "Separar el dinero de la fundación del personal es lo que más confianza genera en donantes y aliados."
+        ]
+      },
+      {
+        "heading": "5. Reporta a la entidad que vigila a las fundaciones",
+        "paragraphs": [
+          "Después del registro, la fundación debe enviar sus documentos a la entidad que ejerce inspección, vigilancia y control. Según el Ministerio de Justicia, en Bogotá esa función la cumple la Secretaría Jurídica Distrital de la Alcaldía Mayor, y en los departamentos, la Gobernación. Confirma con ellos qué documentos piden y cada cuánto."
+        ]
+      },
+      {
+        "heading": "6. Evalúa el régimen tributario especial",
+        "paragraphs": [
+          "Las entidades sin ánimo de lucro pueden solicitar ante la DIAN su calificación en el régimen tributario especial. Tiene beneficios, pero también obligaciones anuales de actualización y reporte. Decídelo con un contador: no es obligatorio para empezar a operar."
+        ]
+      },
+      {
+        "heading": "7. Mientras tanto, opera con orden",
+        "paragraphs": [
+          "No necesitas esperar a tener todo listo para trabajar con orden. En AdoptaFácil un refugio o un rescatista independiente puede registrarse aunque todavía no esté formalizado, publicar sus animales, gestionar adopciones con contrato y llevar un libro público de lo que recibe. Cuando la fundación quede inscrita, actualiza tus documentos y pasa a organización formalizada."
+        ],
+        "links": [{ "label": "Registra tu refugio gratis", "to": "/registra-tu-refugio" }]
+      }
+    ],
+    "faq": [
+      {
+        "q": "¿Necesito un abogado para crear una fundación?",
+        "a": "No es obligatorio, pero conviene que un abogado o un contador revise los estatutos antes de inscribirlos. Corregirlos después cuesta más."
+      },
+      {
+        "q": "¿Puedo recibir donaciones si todavía no estoy formalizado?",
+        "a": "Sí. En AdoptaFácil puedes recaudar donaciones aunque aún no estés formalizado, y el libro público muestra lo que recibes. Formalizarte te permite, además, tener cuenta bancaria a nombre de la organización."
+      },
+      {
+        "q": "¿Quién vigila a las fundaciones en Bogotá?",
+        "a": "Según el Ministerio de Justicia, la Secretaría Jurídica Distrital de la Alcaldía Mayor. Fuera de Bogotá, normalmente la Gobernación del departamento."
+      }
+    ],
+    "sources": [
+      {
+        "label": "Ministerio de Justicia, LegalApp: ¿Qué debo hacer para constituir una fundación?",
+        "url": "https://www.minjusticia.gov.co/programas-co/LegalApp/Paginas/Que-debo-hacer-para-constituir-una-fundacion.aspx",
+        "accessedAt": "2026-12-19"
+      },
+      {
+        "label": "Cámara de Comercio de Bogotá",
+        "url": "https://www.ccb.org.co/",
+        "accessedAt": "2026-12-19"
+      },
+      {
+        "label": "DIAN: Registro Único Tributario",
+        "url": "https://www.dian.gov.co/",
+        "accessedAt": "2026-12-19"
+      }
+    ],
+    "corrections": []
+  },
+  {
+    "slug": "como-denunciar-maltrato-animal-en-bogota",
+    "title": "Cómo denunciar maltrato animal en Bogotá",
+    "description": "A quién llamar si ves maltrato animal en Bogotá, qué pruebas guardar y qué hace cada autoridad: Línea 123, Escuadrón Anticrueldad, inspecciones de Policía y Fiscalía.",
+    "updated": "2026-12-19",
+    "jurisdiction": "bogota",
+    "cta": "foster_interest",
+    "intro": "En Colombia el maltrato animal es un delito desde la Ley 1774 de 2016. Saber a quién acudir hace la diferencia entre un reporte que avanza y uno que se pierde. Esta guía resume los canales oficiales de Bogotá según la información publicada por la Alcaldía. Confirma los números en los sitios oficiales antes de llamar: pueden cambiar.",
+    "sections": [
+      {
+        "heading": "1. Si el animal está en peligro ahora mismo: Línea 123",
+        "paragraphs": [
+          "Si el maltrato está ocurriendo o el animal tiene una urgencia vital, llama a la Línea Única de Emergencias 123 o acude al CAI más cercano. Según la Alcaldía, esos casos se remiten al grupo de emergencias veterinarias y maltrato animal del Instituto Distrital de Protección y Bienestar Animal, conocido como Escuadrón Anticrueldad.",
+          "No te pongas en riesgo. Tu papel es avisar y documentar, no intervenir."
+        ]
+      },
+      {
+        "heading": "2. Si no es una emergencia: canales del Instituto",
+        "paragraphs": [
+          "Para situaciones que no son urgentes, la Alcaldía publica la línea gratuita 01 8000 115 161, el correo proteccionanimal@animalesbog.gov.co y el sistema Bogotá Te Escucha, donde puedes adjuntar fotos y videos.",
+          "Guarda el número de radicado que te den. Lo necesitarás para hacer seguimiento."
+        ]
+      },
+      {
+        "heading": "3. Qué hace y qué no hace el Escuadrón Anticrueldad",
+        "paragraphs": [
+          "Según la Alcaldía, el Escuadrón verifica los reportes, pero no hace la aprehensión preventiva de los animales: esa la hacen la Policía o los inspectores de Policía. Tampoco puede entrar a una vivienda sin permiso.",
+          "Las multas administrativas las imponen las inspecciones de Policía. Si el maltrato causa lesiones graves o la muerte del animal, el caso es penal y lo lleva la Fiscalía General de la Nación."
+        ]
+      },
+      {
+        "heading": "4. La denuncia penal: Fiscalía o inspección de Policía",
+        "paragraphs": [
+          "Puedes denunciar en las inspecciones de Policía o en la Fiscalía, por ejemplo en una Unidad de Reacción Inmediata (URI). Según la Alcaldía, la Ley 1774 de 2016 contempla penas de 12 a 36 meses de prisión y multas de 5 a 60 salarios mínimos.",
+          "Lleva tu documento, la dirección exacta, la fecha y la hora de los hechos y las pruebas que tengas."
+        ]
+      },
+      {
+        "heading": "5. Qué pruebas guardar",
+        "paragraphs": [
+          "Fotos y videos con fecha, la dirección exacta, una descripción de lo que viste, y el nombre y contacto de otros testigos si están dispuestos a declarar. Si un veterinario atendió al animal, pide su historia clínica.",
+          "Entrega las pruebas a las autoridades. Publicar en redes sociales el nombre, la cara o la dirección de una persona puede exponerte a una demanda y no acelera el proceso."
+        ]
+      },
+      {
+        "heading": "6. Si no te responden",
+        "paragraphs": [
+          "Con el número de radicado puedes presentar un derecho de petición para preguntar en qué va tu reporte. La entidad tiene plazos legales para responder."
+        ],
+        "links": [
+          {
+            "label": "Cómo hacer un derecho de petición",
+            "to": "/guias/derecho-de-peticion-por-un-animal"
+          }
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "¿Puedo denunciar de forma anónima?",
+        "a": "Algunos canales reciben reportes sin identificar a quien los hace, pero el seguimiento es más difícil. Para una denuncia penal en la Fiscalía normalmente se identifica el denunciante."
+      },
+      {
+        "q": "¿El Escuadrón Anticrueldad se lleva al animal?",
+        "a": "Según la Alcaldía, no. La aprehensión preventiva la hacen la Policía o los inspectores de Policía."
+      },
+      {
+        "q": "¿Es delito el maltrato animal en Colombia?",
+        "a": "Sí. La Ley 1774 de 2016 lo tipificó como delito, con penas de prisión y multas."
+      }
+    ],
+    "sources": [
+      {
+        "label": "Alcaldía de Bogotá: Línea 123 y otros canales para denunciar maltrato animal",
+        "url": "https://bogota.gov.co/mi-ciudad/ambiente/donde-reportar-o-denunciar-maltrato-animal-en-bogota-telefonos-y-mas",
+        "accessedAt": "2026-12-19"
+      },
+      {
+        "label": "Alcaldía de Bogotá: ¿Cómo denunciar un caso de maltrato animal en Bogotá?",
+        "url": "https://bogota.gov.co/mi-ciudad/ambiente/como-denunciar-un-caso-de-maltrato-animal-en-bogota-aqui-te-contamos",
+        "accessedAt": "2026-12-19"
+      },
+      {
+        "label": "Alcaldía de Bogotá: Escuadrón Anticrueldad",
+        "url": "https://bogota.gov.co/mi-ciudad/ambiente/escuadron-anticrueldad-el-equipo-que-lucha-contra-el-maltrato-animal",
+        "accessedAt": "2026-12-19"
+      }
+    ],
+    "corrections": []
+  },
+  {
+    "slug": "derecho-de-peticion-por-un-animal",
+    "title": "Derecho de petición por un animal: guía y plantilla",
+    "description": "Cómo pedir información o una actuación a una entidad pública sobre un animal: qué debe llevar la petición, plazos de respuesta y una plantilla que llenas en tu navegador.",
+    "updated": "2026-12-19",
+    "jurisdiction": "nacional",
+    "cta": "register_org",
+    "intro": "El derecho de petición es la forma más simple de pedirle a una entidad que te informe, te entregue un documento o actúe. Está en el artículo 23 de la Constitución y lo regula la Ley 1755 de 2015. No necesitas abogado. Esta guía te explica cómo hacerlo bien y trae una plantilla: lo que escribas se queda en tu navegador, AdoptaFácil no lo recibe ni lo guarda.",
+    "sections": [
+      {
+        "heading": "1. Qué puedes pedir",
+        "paragraphs": [
+          "Información sobre el estado de un reporte de maltrato, copia de un documento público, la explicación de un procedimiento, o que la entidad haga algo dentro de sus funciones. Una petición clara, con una sola pregunta por punto, recibe mejores respuestas."
+        ]
+      },
+      {
+        "heading": "2. Qué debe llevar",
+        "paragraphs": [
+          "La Ley 1755 de 2015 pide, en general: a qué autoridad va dirigida; tu nombre, documento y dirección o correo para recibir la respuesta; el objeto de la petición; las razones en que te apoyas; la relación de documentos que adjuntas, y tu firma cuando aplique.",
+          "Puedes presentarla por escrito, por correo electrónico o por los canales en línea de la entidad. Guarda siempre el número de radicado."
+        ]
+      },
+      {
+        "heading": "3. Cuánto tiempo tienen para responder",
+        "paragraphs": [
+          "Por regla general, 15 días hábiles desde que la reciben. Si pides documentos o información, 10 días hábiles. Si es una consulta, 30 días hábiles. Si la entidad no puede responder a tiempo, debe avisarte antes de que venza el plazo y decirte cuándo responderá.",
+          "Si la entidad no es la competente, debe remitir tu petición a la que sí lo es y avisarte."
+        ]
+      },
+      {
+        "heading": "4. Si no te responden",
+        "paragraphs": [
+          "La falta de respuesta vulnera un derecho fundamental. Puedes insistir con una nueva petición citando el radicado anterior y, si sigue sin respuesta, acudir a la Personería o presentar una acción de tutela. Para la tutela no necesitas abogado."
+        ]
+      },
+      {
+        "heading": "5. Cuida los datos de otras personas",
+        "paragraphs": [
+          "Si publicas la respuesta que recibas, tapa antes los datos personales: nombres de particulares, documentos, direcciones, teléfonos y correos. Tus propios datos también: la respuesta los trae."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "¿Necesito abogado para un derecho de petición?",
+        "a": "No. Cualquier persona puede presentarlo directamente."
+      },
+      {
+        "q": "¿Cuánto tarda la respuesta?",
+        "a": "Por regla general 15 días hábiles; 10 si pides documentos o información, y 30 si es una consulta."
+      },
+      {
+        "q": "¿Puedo presentar un derecho de petición a una empresa privada?",
+        "a": "La Ley 1755 de 2015 también regula peticiones ante particulares en algunos casos, por ejemplo para garantizar derechos fundamentales. Pregunta a un consultorio jurídico si tu caso aplica."
+      }
+    ],
+    "template": {
+      "title": "Plantilla de derecho de petición",
+      "fields": [
+        { "key": "ciudad", "label": "Ciudad", "placeholder": "Bogotá" },
+        { "key": "fecha", "label": "Fecha", "placeholder": "19 de diciembre de 2026" },
+        {
+          "key": "entidad",
+          "label": "Entidad a la que va dirigida",
+          "placeholder": "Instituto Distrital de Protección y Bienestar Animal"
+        },
+        { "key": "nombre", "label": "Tu nombre completo" },
+        { "key": "documento", "label": "Tu número de documento" },
+        { "key": "contacto", "label": "Correo o dirección para la respuesta" },
+        { "key": "hechos", "label": "Hechos (qué pasó, cuándo y dónde)", "multiline": true },
+        { "key": "peticiones", "label": "Qué pides (un punto por línea)", "multiline": true },
+        {
+          "key": "anexos",
+          "label": "Documentos que adjuntas",
+          "placeholder": "Fotos, radicado anterior"
+        }
+      ],
+      "body": "{{ciudad}}, {{fecha}}\n\nSeñores\n{{entidad}}\n\nAsunto: Derecho de petición (artículo 23 de la Constitución Política y Ley 1755 de 2015)\n\nYo, {{nombre}}, identificado(a) con documento número {{documento}}, en ejercicio del derecho de petición, respetuosamente presento la siguiente solicitud.\n\nHECHOS\n\n{{hechos}}\n\nPETICIONES\n\n{{peticiones}}\n\nANEXOS\n\n{{anexos}}\n\nNOTIFICACIONES\n\nRecibiré la respuesta en: {{contacto}}\n\nAtentamente,\n\n{{nombre}}\nDocumento {{documento}}"
+    },
+    "sources": [
+      {
+        "label": "Ley 1755 de 2015, Gestor Normativo de Función Pública",
+        "url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=65334",
+        "accessedAt": "2026-12-19"
+      },
+      {
+        "label": "Ley 1755 de 2015, texto en la Cancillería",
+        "url": "https://www.cancilleria.gov.co/sites/default/files/Normograma/docs/pdf/ley_1755_2015.pdf",
+        "accessedAt": "2026-12-19"
+      }
+    ],
+    "corrections": []
+  },
+  {
+    "slug": "como-pedir-la-historia-clinica-de-tu-mascota",
+    "title": "Cómo pedir la historia clínica de tu mascota",
+    "description": "Tu perro o gato tiene una historia clínica en cada veterinaria que lo atendió. Qué dice la ley, cómo pedir la copia y qué hacer si te la niegan. Con plantilla.",
+    "updated": "2026-12-19",
+    "jurisdiction": "nacional",
+    "cta": "adopt",
+    "intro": "La historia clínica es el registro de las enfermedades, vacunas, tratamientos y exámenes de tu animal. Tenerla a mano te sirve para cambiar de veterinaria, atender una urgencia o, si adoptaste, conocer su pasado. Esta guía te explica cómo pedirla.",
+    "sections": [
+      {
+        "heading": "1. Qué dice la ley",
+        "paragraphs": [
+          "El artículo 61 de la Ley 576 de 2000, el código de ética de la medicina veterinaria, define la historia clínica como el registro obligatorio por escrito de las condiciones de salud del animal atendido.",
+          "La misma norma dice que esa información es privada, está sometida a reserva y solo pueden conocerla terceros con autorización del propietario del animal o en los casos que prevea la ley. Es decir: la reserva protege al propietario, no lo excluye."
+        ]
+      },
+      {
+        "heading": "2. Cómo pedirla",
+        "paragraphs": [
+          "Pídela por escrito a la veterinaria o clínica, de preferencia por correo electrónico para que quede constancia. Identifícate como propietario y adjunta algo que lo pruebe: el carné de vacunas, una factura de atención o el contrato de adopción.",
+          "Pide copia completa, con exámenes de laboratorio, imágenes y fórmulas. Puedes usar la plantilla de esta página."
+        ]
+      },
+      {
+        "heading": "3. Si te la niegan",
+        "paragraphs": [
+          "Pregunta por escrito el motivo. Si no te responden, puedes presentar la solicitud como derecho de petición. Si consideras que un profesional faltó a sus deberes, existe un tribunal de ética de la medicina veterinaria ante el que se pueden presentar quejas."
+        ],
+        "links": [
+          {
+            "label": "Cómo hacer un derecho de petición",
+            "to": "/guias/derecho-de-peticion-por-un-animal"
+          }
+        ]
+      },
+      {
+        "heading": "4. Si adoptaste",
+        "paragraphs": [
+          "Pide a la organización la ficha clínica del animal al momento de la adopción: vacunas, desparasitaciones, esterilización y tratamientos. En AdoptaFácil las organizaciones llevan esa ficha en la plataforma y pueden entregarla con el contrato."
+        ]
+      }
+    ],
+    "faq": [
+      {
+        "q": "¿La veterinaria me puede cobrar la copia?",
+        "a": "La ley no fija una tarifa para esta copia. Pregunta antes si cobran por la reproducción, sobre todo de imágenes."
+      },
+      {
+        "q": "¿Otra persona puede pedir la historia clínica de mi perro?",
+        "a": "Solo con tu autorización o en los casos que prevea la ley, porque la información está sometida a reserva."
+      }
+    ],
+    "template": {
+      "title": "Plantilla para pedir la historia clínica",
+      "fields": [
+        { "key": "ciudad", "label": "Ciudad" },
+        { "key": "fecha", "label": "Fecha" },
+        { "key": "veterinaria", "label": "Veterinaria o clínica" },
+        { "key": "nombre", "label": "Tu nombre completo" },
+        { "key": "documento", "label": "Tu número de documento" },
+        {
+          "key": "animal",
+          "label": "Nombre, especie y raza del animal",
+          "placeholder": "Luna, perra criolla"
+        },
+        { "key": "periodo", "label": "Fechas aproximadas de atención" },
+        { "key": "contacto", "label": "Correo para recibir la copia" }
+      ],
+      "body": "{{ciudad}}, {{fecha}}\n\nSeñores\n{{veterinaria}}\n\nAsunto: Solicitud de copia de la historia clínica\n\nYo, {{nombre}}, identificado(a) con documento número {{documento}}, propietario(a) de {{animal}}, atendido(a) en su establecimiento en {{periodo}}, solicito copia completa de su historia clínica, incluidos exámenes de laboratorio, imágenes diagnósticas y fórmulas, de acuerdo con el artículo 61 de la Ley 576 de 2000.\n\nAdjunto documento que acredita que soy el (la) propietario(a).\n\nPor favor envíen la copia a: {{contacto}}\n\nAtentamente,\n\n{{nombre}}\nDocumento {{documento}}"
+    },
+    "sources": [
+      {
+        "label": "Ley 576 de 2000, Gestor Normativo de Función Pública",
+        "url": "https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=66201",
+        "accessedAt": "2026-12-19"
+      }
+    ],
+    "corrections": []
+  }
+]
